@@ -4,8 +4,17 @@ import type { SetLog } from '../lib/progress';
 
 /**
  * Fetch all workout days from Supabase with muscle groups and exercises nested.
+ * Returns [] on error too; use fetchWorkoutDaysOrNull to tell "no days" from "failed".
  */
 export async function fetchWorkoutDays(): Promise<WorkoutDay[]> {
+  return (await fetchWorkoutDaysOrNull()) ?? [];
+}
+
+/**
+ * Same as fetchWorkoutDays, but returns null when the request failed (offline, server error),
+ * so the list cached on the phone is kept instead of being replaced by an empty one.
+ */
+export async function fetchWorkoutDaysOrNull(): Promise<WorkoutDay[] | null> {
   if (!isSupabaseConfigured) {
     console.log('[Supabase] Not configured.');
     return [];
@@ -43,7 +52,7 @@ export async function fetchWorkoutDays(): Promise<WorkoutDay[]> {
 
     if (error) {
       console.error('[Supabase] Error fetching workout days:', error.message);
-      return [];
+      return null;
     }
 
     if (!data || data.length === 0) {
@@ -80,7 +89,7 @@ export async function fetchWorkoutDays(): Promise<WorkoutDay[]> {
     return mapped;
   } catch (err) {
     console.error('[Supabase] Unexpected error fetching workout days:', err);
-    return [];
+    return null;
   }
 }
 
@@ -425,6 +434,110 @@ export async function deleteSingleSet(setId: string): Promise<boolean> {
 }
 
 /**
+ * Make the server match one routine (day, muscle groups, exercises; sets are separate).
+ * Used by the offline queue for both creating and editing. Every row is written with an id
+ * (`ids` maps phone-made 'wd-'/'mg-'/'ex-' ids to UUIDs chosen on the phone) as an upsert
+ * on that id, so retrying after a lost reply updates the same rows instead of duplicating them.
+ * Muscle groups / exercises no longer in the routine are deleted (their sets cascade).
+ * Returns false on any error; the queue retries later.
+ */
+export async function syncWorkoutDay(day: WorkoutDay, ids: Record<string, string>): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
+  const rid = (id: string) => ids[id] ?? id;
+
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user.id;
+    if (!userId) {
+      console.error('[Supabase] Cannot sync workout day: not signed in.');
+      return false;
+    }
+    const dayId = rid(day.id);
+
+    const { error: wdError } = await supabase
+      .from('workout_days')
+      .upsert({ id: dayId, user_id: userId, name: day.name, notes: day.note }, { onConflict: 'id' });
+    if (wdError) {
+      console.error('[Supabase] Error syncing workout day:', wdError.message);
+      return false;
+    }
+
+    // Muscle groups: delete the ones that were removed, then upsert the rest.
+    const mgRows = day.muscleGroups.map((mg, position) => ({
+      id: rid(mg.id),
+      workout_day_id: dayId,
+      name: mg.name,
+      position,
+    }));
+    const keepMg = new Set(mgRows.map((r) => r.id));
+    const { data: existingMgs, error: mgListError } = await supabase
+      .from('muscle_groups')
+      .select('id')
+      .eq('workout_day_id', dayId);
+    if (mgListError) {
+      console.error('[Supabase] Error listing muscle groups:', mgListError.message);
+      return false;
+    }
+    const goneMg = (existingMgs || []).map((m: any) => m.id).filter((id: string) => !keepMg.has(id));
+    if (goneMg.length > 0) {
+      const { error } = await supabase.from('muscle_groups').delete().in('id', goneMg);
+      if (error) {
+        console.error('[Supabase] Error deleting muscle groups:', error.message);
+        return false;
+      }
+    }
+    if (mgRows.length > 0) {
+      const { error } = await supabase.from('muscle_groups').upsert(mgRows, { onConflict: 'id' });
+      if (error) {
+        console.error('[Supabase] Error syncing muscle groups:', error.message);
+        return false;
+      }
+    }
+
+    // Exercises: same, across all of this day's muscle groups.
+    const exRows = day.muscleGroups.flatMap((mg) =>
+      mg.exercises.map((ex, position) => ({
+        id: rid(ex.id),
+        muscle_group_id: rid(mg.id),
+        name: ex.name,
+        notes: ex.prescription,
+        position,
+      }))
+    );
+    const keepEx = new Set(exRows.map((r) => r.id));
+    if (keepMg.size > 0) {
+      const { data: existingExs, error: exListError } = await supabase
+        .from('exercises')
+        .select('id')
+        .in('muscle_group_id', [...keepMg]);
+      if (exListError) {
+        console.error('[Supabase] Error listing exercises:', exListError.message);
+        return false;
+      }
+      const goneEx = (existingExs || []).map((e: any) => e.id).filter((id: string) => !keepEx.has(id));
+      if (goneEx.length > 0) {
+        const { error } = await supabase.from('exercises').delete().in('id', goneEx);
+        if (error) {
+          console.error('[Supabase] Error deleting exercises:', error.message);
+          return false;
+        }
+      }
+    }
+    if (exRows.length > 0) {
+      const { error } = await supabase.from('exercises').upsert(exRows, { onConflict: 'id' });
+      if (error) {
+        console.error('[Supabase] Error syncing exercises:', error.message);
+        return false;
+      }
+    }
+    return true;
+  } catch (err) {
+    console.error('[Supabase] Unexpected error syncing workout day:', err);
+    return false;
+  }
+}
+
+/**
  * Update an existing workout day structure (name, notes, muscle groups & exercises).
  */
 export async function updateWorkoutDay(day: WorkoutDay): Promise<boolean> {
@@ -539,6 +652,11 @@ export async function updateWorkoutDay(day: WorkoutDay): Promise<boolean> {
  * ordered by logged_at descending.
  */
 export async function fetchImprovements(): Promise<any[]> {
+  return (await fetchImprovementsOrNull()) ?? [];
+}
+
+/** fetchImprovements, but null when the request failed (so a cached copy can be shown). */
+export async function fetchImprovementsOrNull(): Promise<any[] | null> {
   if (!isSupabaseConfigured) return [];
 
   try {
@@ -546,6 +664,7 @@ export async function fetchImprovements(): Promise<any[]> {
       .from('workout_improvements')
       .select(`
         id,
+        exercise_id,
         weight,
         reps,
         logged_at,
@@ -557,12 +676,12 @@ export async function fetchImprovements(): Promise<any[]> {
 
     if (error) {
       console.error('[Supabase] Error fetching improvements:', error.message);
-      return [];
+      return null;
     }
     return data || [];
   } catch (err) {
     console.error('[Supabase] Unexpected error fetching improvements:', err);
-    return [];
+    return null;
   }
 }
 
@@ -637,6 +756,11 @@ export async function logSet(entry: {
  * Fetch the user's set history, oldest first. Optionally only for some exercises.
  */
 export async function fetchSetLogs(exerciseIds?: string[]): Promise<SetLog[]> {
+  return (await fetchSetLogsOrNull(exerciseIds)) ?? [];
+}
+
+/** fetchSetLogs, but null when the request failed (so a cached copy can be shown). */
+export async function fetchSetLogsOrNull(exerciseIds?: string[]): Promise<SetLog[] | null> {
   if (!isSupabaseConfigured) return [];
   if (exerciseIds && exerciseIds.length === 0) return [];
 
@@ -662,7 +786,7 @@ export async function fetchSetLogs(exerciseIds?: string[]): Promise<SetLog[]> {
     const { data, error } = await query;
     if (error) {
       console.error('[Supabase] Error fetching set logs:', error.message);
-      return [];
+      return null;
     }
     return (data || []).map((row: any) => ({
       id: row.id,
@@ -676,6 +800,6 @@ export async function fetchSetLogs(exerciseIds?: string[]): Promise<SetLog[]> {
     }));
   } catch (err) {
     console.error('[Supabase] Unexpected error fetching set logs:', err);
-    return [];
+    return null;
   }
 }

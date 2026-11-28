@@ -5,6 +5,7 @@ import ExerciseProgress from './ExerciseProgress';
 import { toLocalDateStr } from '../lib/commits';
 import { exerciseOverviews, shortDate, weekStats, type SetLog } from '../lib/progress';
 import { formatValue } from '../lib/wheel';
+import { GlassCard } from './ui/Glass';
 
 // History tab "Progress" card: weekly streak and one row per exercise; a row opens its chart.
 export default function ProgressOverview({ logs }: { logs: SetLog[] }) {
@@ -22,19 +23,23 @@ export default function ProgressOverview({ logs }: { logs: SetLog[] }) {
   const selectedName = rows.find((r) => r.exerciseId === selectedId)?.name ?? null;
 
   return (
-    <View style={styles.card}>
+    <GlassCard style={styles.card}>
       <Text style={styles.title} accessibilityRole="header">
         Progress
       </Text>
 
       <View style={styles.weekRow}>
         <View style={styles.weekStat} accessible accessibilityLabel={`${week.daysThisWeek} workout days this week`}>
-          <MaterialIcons name="event-available" size={18} color="#58a6ff" />
+          <View style={[styles.weekIcon, { backgroundColor: 'rgba(88, 166, 255, 0.14)' }]}>
+            <MaterialIcons name="event-available" size={18} color="#58a6ff" />
+          </View>
           <Text style={styles.weekVal}>{week.daysThisWeek}</Text>
           <Text style={styles.weekLabel}>THIS WEEK</Text>
         </View>
         <View style={styles.weekStat} accessible accessibilityLabel={`${week.streakWeeks} week streak`}>
-          <MaterialIcons name="local-fire-department" size={18} color="#d29922" />
+          <View style={[styles.weekIcon, { backgroundColor: 'rgba(210, 153, 34, 0.16)' }]}>
+            <MaterialIcons name="local-fire-department" size={18} color="#d29922" />
+          </View>
           <Text style={styles.weekVal}>{week.streakWeeks}</Text>
           <Text style={styles.weekLabel}>WEEK STREAK</Text>
         </View>
@@ -64,41 +69,40 @@ export default function ProgressOverview({ logs }: { logs: SetLog[] }) {
                 {r.trend} · last {shortDate(r.lastDate)}
               </Text>
             </View>
-            <Text style={styles.rowBest}>{formatValue(r.bestWeight)} kg</Text>
+            <View style={styles.bestPill}>
+              <Text style={styles.rowBest}>{formatValue(r.bestWeight)} kg</Text>
+            </View>
             <MaterialIcons name="chevron-right" size={20} color="#8b949e" />
           </Pressable>
         ))
       )}
 
       <ExerciseProgress name={selectedName} logs={selectedLogs} onClose={() => setSelectedId(null)} />
-    </View>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#161b22',
-    borderColor: '#30363d',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
+    padding: 16,
     gap: 8,
   },
-  title: { color: '#dae3ee', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  title: { color: '#f0f6fc', fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
   weekRow: { flexDirection: 'row', gap: 10, marginBottom: 4 },
   weekStat: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#0d1117',
+    gap: 8,
+    backgroundColor: 'rgba(240, 246, 252, 0.04)',
     borderWidth: 1,
-    borderColor: '#21262d',
-    borderRadius: 10,
+    borderColor: 'rgba(240, 246, 252, 0.08)',
+    borderRadius: 18,
     paddingHorizontal: 10,
     paddingVertical: 10,
   },
-  weekVal: { color: '#dae3ee', fontSize: 18, fontFamily: 'Montserrat_900Black' },
+  weekIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  weekVal: { color: '#f0f6fc', fontSize: 20, fontFamily: 'Montserrat_900Black' },
   weekLabel: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5, flexShrink: 1 },
   row: {
     flexDirection: 'row',
@@ -107,12 +111,20 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#21262d',
+    borderTopColor: 'rgba(240, 246, 252, 0.07)',
   },
   rowMain: { flex: 1, gap: 2 },
-  rowName: { color: '#c9d1d9', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
-  rowTrend: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_400Regular' },
-  rowBest: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold' },
+  rowName: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  rowTrend: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  bestPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(88, 166, 255, 0.3)',
+  },
+  rowBest: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold' },
   empty: { alignItems: 'center', paddingVertical: 16, gap: 4 },
   emptyText: { color: '#c9d1d9', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
   emptySub: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_400Regular', textAlign: 'center' },

@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Stepper from './Stepper';
 import { clampIndex, formatValue, nearestIndex, parseTyped, stepValue, withValue } from '../../lib/wheel';
 import { triggerHaptic } from '../../input/haptics';
@@ -95,7 +96,7 @@ export default function NumberWheel({
 
   return (
     <View style={styles.root}>
-      <Text style={[styles.label, hc && hcStyles.muted]}>{`${label} (${unit})`.toUpperCase()}</Text>
+      <Text style={[styles.label, hc && hcStyles.muted]}>{(unit.toLowerCase() === label.toLowerCase() ? label : `${label} (${unit})`).toUpperCase()}</Text>
 
       <View
         accessible
@@ -116,6 +117,7 @@ export default function NumberWheel({
         }}
         style={[styles.wheel, hc && hcStyles.wheel]}
       >
+        {/* The selected row sits in a glass lens */}
         <View pointerEvents="none" style={[styles.band, hc && hcStyles.band]} />
         <ScrollView
           ref={scrollRef}
@@ -158,6 +160,22 @@ export default function NumberWheel({
           })}
         </ScrollView>
 
+        {/* Rows fade out toward the edges, like a real drum */}
+        {!hc && (
+          <>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(9, 14, 20, 0.95)', 'rgba(9, 14, 20, 0)']}
+              style={[styles.fade, { top: 0 }]}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(9, 14, 20, 0)', 'rgba(9, 14, 20, 0.95)']}
+              style={[styles.fade, { bottom: 0 }]}
+            />
+          </>
+        )}
+
         {typing && (
           <View style={styles.typeOverlay}>
             <TextInput
@@ -186,33 +204,35 @@ const styles = StyleSheet.create({
   label: {
     color: '#8b949e',
     fontSize: 10,
-    fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 0.8,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: 1.4,
     textAlign: 'center',
   },
   wheel: {
     height: ITEM_H * VISIBLE,
-    borderRadius: 12,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#30363d',
-    backgroundColor: '#0d1117',
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    backgroundColor: 'rgba(9, 14, 20, 0.95)',
     overflow: 'hidden',
   },
   band: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: 6,
+    right: 6,
     top: PAD,
     height: ITEM_H,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#58a6ff',
+    borderRadius: 16,
+    backgroundColor: 'rgba(88, 166, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(88, 166, 255, 0.45)',
+    borderTopColor: 'rgba(160, 205, 255, 0.65)',
   },
+  fade: { position: 'absolute', left: 0, right: 0, height: PAD * 0.9 },
   content: { paddingVertical: PAD },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
   itemText: { color: '#8b949e', fontSize: 18, fontFamily: 'Montserrat_700Bold' },
-  itemTextSelected: { color: '#c9d1d9', fontSize: 26, fontFamily: 'Montserrat_800ExtraBold' },
+  itemTextSelected: { color: '#f0f6fc', fontSize: 28, fontFamily: 'Montserrat_900Black' },
   typeOverlay: {
     position: 'absolute',
     left: 0,
@@ -224,7 +244,7 @@ const styles = StyleSheet.create({
   },
   typeInput: {
     height: ITEM_H - 4,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#58a6ff',
     backgroundColor: '#161b22',

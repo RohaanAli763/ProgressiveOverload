@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useA11y } from '../accessibility/A11yContext';
 import { dailySeries, e1rm, shortDate, trendSummary, type SetLog } from '../lib/progress';
 import { formatValue } from '../lib/wheel';
+import { AppBackground, GlassCard, GlassIconButton } from './ui/Glass';
 
 type Metric = 'weight' | 'e1rm';
 
@@ -47,16 +48,13 @@ export default function ExerciseProgress({
   return (
     <Modal visible={name !== null} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.root, { paddingTop: insets.top }]}>
+        <AppBackground variant="calm" />
         <View style={styles.header}>
-          <Pressable
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Back to history"
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-          >
-            <MaterialIcons name="arrow-back" size={22} color="#58a6ff" />
-            <Text style={styles.backText}>Back</Text>
-          </Pressable>
+          <GlassIconButton icon="arrow-back" tone="accent" onPress={onClose} accessibilityLabel="Back to history" />
+          <View style={styles.headerBadge}>
+            <MaterialIcons name="show-chart" size={16} color="#58a6ff" />
+            <Text style={styles.headerBadgeText}>Progress</Text>
+          </View>
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -71,7 +69,7 @@ export default function ExerciseProgress({
             <Stat label="SESSIONS" value={String(series.length)} spoken={`${series.length} sessions`} />
           </View>
 
-          <View style={styles.card}>
+          <GlassCard style={styles.card}>
             <View style={styles.metricRow} accessibilityRole="tablist">
               {(['weight', 'e1rm'] as const).map((m) => (
                 <Pressable
@@ -117,9 +115,9 @@ export default function ExerciseProgress({
                     endFillColor="#58a6ff"
                     startOpacity={0.25}
                     endOpacity={0.02}
-                    rulesColor="#21262d"
-                    yAxisColor="#30363d"
-                    xAxisColor="#30363d"
+                    rulesColor="rgba(240, 246, 252, 0.06)"
+                    yAxisColor="rgba(240, 246, 252, 0)"
+                    xAxisColor="rgba(240, 246, 252, 0.12)"
                     yAxisTextStyle={styles.axisText}
                     xAxisLabelTextStyle={styles.axisText}
                     isAnimated={!prefs.reduceMotion}
@@ -127,10 +125,10 @@ export default function ExerciseProgress({
                 )
               )}
             </View>
-          </View>
+          </GlassCard>
 
           <Text style={styles.sectionTitle}>SESSIONS</Text>
-          <View style={styles.card}>
+          <GlassCard style={styles.card}>
             {[...series].reverse().map((p) => (
               <View
                 key={p.date}
@@ -145,7 +143,7 @@ export default function ExerciseProgress({
                 <Text style={styles.sessionE1rm}>{formatValue(e1rm(p.topWeight, p.topReps))} e1RM</Text>
               </View>
             ))}
-          </View>
+          </GlassCard>
         </ScrollView>
       </View>
     </Modal>
@@ -154,56 +152,61 @@ export default function ExerciseProgress({
 
 function Stat({ label, value, spoken }: { label: string; value: string; spoken: string }) {
   return (
-    <View style={styles.stat} accessible accessibilityLabel={spoken}>
+    <GlassCard radius={20} style={styles.stat} accessible accessibilityLabel={spoken}>
       <Text style={styles.statValue} maxFontSizeMultiplier={1.4}>
         {value}
       </Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0b141c' },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#21262d',
+    paddingTop: 10,
+    paddingBottom: 4,
   },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, alignSelf: 'flex-start' },
-  backText: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
-  content: { padding: 16, gap: 12, paddingBottom: 48 },
-  title: { color: '#dae3ee', fontSize: 24, fontFamily: 'Montserrat_900Black' },
-  trend: { color: '#58a6ff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  headerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(88, 166, 255, 0.3)',
+  },
+  headerBadgeText: { color: '#58a6ff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  content: { padding: 16, gap: 14, paddingBottom: 48 },
+  title: { color: '#f0f6fc', fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8 },
+  trend: { color: '#58a6ff', fontSize: 15, fontFamily: 'Montserrat_700Bold', lineHeight: 21 },
   statsRow: { flexDirection: 'row', gap: 10 },
   stat: {
     flex: 1,
-    backgroundColor: '#161b22',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 10,
-    paddingVertical: 10,
+    paddingVertical: 14,
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
   },
-  statValue: { color: '#dae3ee', fontSize: 16, fontFamily: 'Montserrat_900Black' },
-  statLabel: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
+  statValue: { color: '#f0f6fc', fontSize: 17, fontFamily: 'Montserrat_900Black' },
+  statLabel: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
   card: {
-    backgroundColor: '#161b22',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 12,
-    padding: 12,
+    padding: 14,
     gap: 10,
   },
   metricRow: { flexDirection: 'row', gap: 8 },
   chip: {
     minHeight: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    backgroundColor: 'rgba(240, 246, 252, 0.04)',
     justifyContent: 'center',
   },
   chipActive: { backgroundColor: 'rgba(88, 166, 255, 0.15)', borderColor: '#58a6ff' },
@@ -217,7 +220,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 32,
   },
-  sectionTitle: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 1, marginTop: 4 },
+  sectionTitle: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 6, marginLeft: 4 },
   sessionRow: { flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 8 },
   sessionDate: { width: 64, color: '#8b949e', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
   sessionSet: { flex: 1, color: '#c9d1d9', fontSize: 14, fontFamily: 'Montserrat_700Bold' },

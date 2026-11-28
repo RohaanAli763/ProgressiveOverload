@@ -59,15 +59,16 @@ const styles = StyleSheet.create({
   btn: {
     flex: 1,
     height: MIN_TOUCH_TARGET + 4,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#30363d',
-    backgroundColor: '#21262d',
+    borderColor: 'rgba(240, 246, 252, 0.12)',
+    borderTopColor: 'rgba(240, 246, 252, 0.22)',
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabled: { opacity: 0.35 },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.96 }] },
 });
 
 // High contrast overrides (highContrastPalette in tokens.ts).

@@ -1,18 +1,39 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
+import { StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Session } from '@supabase/supabase-js';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  Montserrat_400Regular,
+  Montserrat_700Bold,
+  Montserrat_800ExtraBold,
+  Montserrat_900Black,
+} from '@expo-google-fonts/montserrat';
 import Main from './app/Main';
 import Auth from './app/screens/Auth';
-import { A11yProvider } from './app/accessibility/A11yContext';
+import SplashIntro from './app/components/SplashIntro';
+import { A11yProvider, useA11y } from './app/accessibility/A11yContext';
 import { supabase } from './app/lib/supabase';
 
-export default function App() {
+// Keep the native splash (logo on the app's dark background) up until fonts and the stored
+// session are ready, so the app never flashes a blank or unstyled screen.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function Root() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [showIntro, setShowIntro] = useState(true);
+  const [fontsLoaded, fontError] = useFonts({
+    Montserrat_400Regular,
+    Montserrat_700Bold,
+    Montserrat_800ExtraBold,
+    Montserrat_900Black,
+  });
+  const { prefs } = useA11y();
 
   useEffect(() => {
-    // 1. Fetch initial session
+    // 1. Fetch initial session (read from the phone, so this works offline)
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
@@ -26,26 +47,35 @@ export default function App() {
       setLoading(false);
     });
 
+    // Never get stuck behind the splash if something above hangs.
+    const fallback = setTimeout(() => setLoading(false), 5000);
+
     return () => {
       subscription.unsubscribe();
+      clearTimeout(fallback);
     };
   }, []);
 
+  const ready = !loading && (fontsLoaded || !!fontError);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+      {ready ? session ? <Main session={session} /> : <Auth /> : <View style={styles.safeArea} />}
+      {showIntro && ready && <SplashIntro reduceMotion={prefs.reduceMotion} onDone={() => setShowIntro(false)} />}
+    </SafeAreaView>
+  );
+}
+
+export default function App() {
   return (
     <SafeAreaProvider>
       <A11yProvider>
         <StatusBar barStyle="light-content" backgroundColor="#0b141c" translucent={false} />
-        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-          {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#58a6ff" />
-            </View>
-          ) : session ? (
-            <Main session={session} />
-          ) : (
-            <Auth />
-          )}
-        </SafeAreaView>
+        <Root />
       </A11yProvider>
     </SafeAreaProvider>
   );
@@ -55,11 +85,5 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#0b141c',
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: '#0b141c',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 });

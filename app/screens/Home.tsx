@@ -1,7 +1,11 @@
 import React from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useA11y } from '../accessibility/A11yContext';
+import { GlassButton, GlassCard, GlassChip, GlassIconButton, GlassPressable } from '../components/ui/Glass';
+import { getQueue, useSyncStatus } from '../services/offlineSync';
+import { pendingDayIds } from '../lib/offlineQueue';
+import { TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
 export type WorkoutDay = {
   id: string;
@@ -46,74 +50,101 @@ export default function Home({
 }) {
   const { prefs } = useA11y();
   const hc = prefs.highContrast;
+  useSyncStatus(); // re-render when the queue changes, for the "not synced yet" marks
+  const unsynced = pendingDayIds(getQueue());
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={styles.cardStack}>
         {workoutDays.length === 0 && (
-          <View style={styles.emptyContainer}>
-            <MaterialIcons name="fitness-center" size={32} color="#8b949e" style={styles.emptyIcon} />
-            <Text style={[styles.noWorkoutText, hc && hcStyles.muted]}>You have no workout days yet</Text>
-          </View>
+          <GlassCard style={styles.emptyCard}>
+            <View style={[styles.emptyIcon, hc && hcStyles.iconBubble]}>
+              <MaterialIcons name="fitness-center" size={30} color={hc ? '#79c0ff' : '#58a6ff'} />
+            </View>
+            <Text style={[styles.emptyTitle, hc && hcStyles.text]}>No routines yet</Text>
+            <Text style={[styles.emptyText, hc && hcStyles.muted]}>
+              Build your first workout day: pick muscle groups, add exercises, then log sets with the wheels.
+            </Text>
+            <GlassButton label="Create a routine" icon="add" variant="primary" onPress={onOpenAdd} style={styles.emptyBtn} />
+          </GlassCard>
         )}
 
-        {workoutDays.map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() => onSelectDay(item)}
-            accessibilityRole="button"
-            accessibilityLabel={[
-              item.name,
-              item.note,
-              item.muscleGroups.length ? item.muscleGroups.map((g) => g.name).join(', ') : '',
-            ].filter(Boolean).join('. ')}
-            accessibilityHint="Opens the workout"
-            style={({ pressed }) => [styles.card, hc && hcStyles.card, pressed && styles.cardPressed]}
-          >
-            <View style={styles.accentBar} />
-            <View style={styles.cardHeader}>
-              <View style={styles.cardCopy}>
-                <Text style={[styles.cardTitle, hc && hcStyles.text]}>{item.name}</Text>
-                <Text style={[styles.cardSubtitle, hc && hcStyles.muted]}>{item.note}</Text>
-              </View>
-              <View style={styles.cardActions}>
-                <View style={styles.iconBubble} importantForAccessibility="no-hide-descendants">
-                  <MaterialIcons name={item.icon} size={18} color="#238636" />
+        {workoutDays.map((item) => {
+          const exerciseCount = item.muscleGroups.reduce((n, g) => n + g.exercises.length, 0);
+          const pending = unsynced.has(item.id);
+          return (
+            <GlassPressable
+              key={item.id}
+              onPress={() => onSelectDay(item)}
+              accessibilityRole="button"
+              accessibilityLabel={[
+                item.name,
+                item.note,
+                item.muscleGroups.length ? item.muscleGroups.map((g) => g.name).join(', ') : '',
+                `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}`,
+                pending ? 'Not synced yet, saved on this phone' : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
+              accessibilityHint="Opens the workout"
+              style={styles.card}
+            >
+              <View style={styles.cardHeader}>
+                <View style={[styles.iconBubble, hc && hcStyles.iconBubble]} importantForAccessibility="no-hide-descendants">
+                  <MaterialIcons name={item.icon} size={22} color={hc ? '#79c0ff' : '#58a6ff'} />
                 </View>
-                <Pressable
-                  onPress={(e) => { e.stopPropagation(); onRemoveDay(item.id); }}
-                  accessibilityRole="button"
+                <View style={styles.cardCopy}>
+                  <Text style={[styles.cardTitle, hc && hcStyles.text]} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.cardMeta, hc && hcStyles.muted]} numberOfLines={1}>
+                    {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+                    {item.note ? ` · ${item.note}` : ''}
+                  </Text>
+                </View>
+                <GlassIconButton
+                  icon="delete-outline"
+                  size={40}
+                  tone="clear"
+                  color={hc ? '#ffffff' : '#8b949e'}
                   accessibilityLabel={`Delete ${item.name}`}
-                  style={({ pressed }) => [styles.trashButton, pressed && styles.pressed]}
-                  hitSlop={9}
-                >
-                  <MaterialIcons name="delete" size={20} color={hc ? '#ffffff' : '#8b949e'} />
-                </Pressable>
+                  onPress={() => onRemoveDay(item.id)}
+                />
               </View>
-            </View>
 
-            <View style={styles.tagRow}>
-              {item.muscleGroups.map((group) => (
-                <View key={group.id} style={[styles.tag, hc && hcStyles.tag]}>
-                  <Text style={[styles.tagText, hc && hcStyles.muted]}>{group.name}</Text>
+              <View style={styles.tagRow}>
+                {pending && <GlassChip label="Not synced yet" icon="cloud-off" tone="warn" />}
+                {item.muscleGroups.map((group) => (
+                  <GlassChip key={group.id} label={group.name} />
+                ))}
+              </View>
+
+              <View style={styles.cardFooter} importantForAccessibility="no-hide-descendants">
+                <Text style={[styles.startText, hc && { color: '#79c0ff' }]}>Open workout</Text>
+                <View style={[styles.startArrow, hc && hcStyles.iconBubble]}>
+                  <MaterialIcons name="arrow-forward" size={16} color={hc ? '#79c0ff' : '#58a6ff'} />
                 </View>
-              ))}
-            </View>
-          </Pressable>
-        ))}
+              </View>
+            </GlassPressable>
+          );
+        })}
 
-        <Pressable
-          onPress={onOpenAdd}
-          accessibilityRole="button"
-          accessibilityLabel="Create workout day"
-          style={({ pressed }) => [styles.createCard, hc && hcStyles.card, pressed && styles.pressed]}
-        >
-          <View style={styles.createInner}>
-            <MaterialIcons name="add" size={24} color="#c9d1d9" />
-          </View>
-          <Text style={[styles.createTitle, hc && hcStyles.text]}>Create Workout Day</Text>
-          <Text style={[styles.createSubtitle, hc && hcStyles.muted]}>Build a routine from scratch</Text>
-        </Pressable>
+        {workoutDays.length > 0 && (
+          <GlassPressable
+            onPress={onOpenAdd}
+            accessibilityRole="button"
+            accessibilityLabel="Create workout day"
+            style={styles.createCard}
+          >
+            <View style={[styles.createInner, hc && hcStyles.iconBubble]}>
+              <MaterialIcons name="add" size={24} color={hc ? '#ffffff' : '#3fb950'} />
+            </View>
+            <View style={styles.cardCopy}>
+              <Text style={[styles.createTitle, hc && hcStyles.text]}>Create workout day</Text>
+              <Text style={[styles.createSubtitle, hc && hcStyles.muted]}>Build a routine from scratch</Text>
+            </View>
+          </GlassPressable>
+        )}
       </View>
     </ScrollView>
   );
@@ -121,104 +152,97 @@ export default function Home({
 
 const styles = StyleSheet.create({
   content: {
-    paddingBottom: 104,
+    paddingBottom: TAB_SCREEN_BOTTOM_PADDING,
   },
   cardStack: {
-    gap: 10,
+    gap: 14,
   },
   card: {
-    backgroundColor: '#161b22',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 11,
-    padding: 10,
-    overflow: 'hidden',
+    padding: 16,
+    gap: 14,
   },
-  cardPressed: {
-    opacity: 0.82,
-    backgroundColor: '#1c232d',
-  },
-  accentBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 4,
-    backgroundColor: '#238636',
-    opacity: 0,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  cardCopy: { flex: 1, gap: 4 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  cardCopy: { flex: 1, gap: 3 },
   cardTitle: {
-    color: '#c9d1d9',
-    fontSize: 21,
-    lineHeight: 26,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 20,
+    lineHeight: 25,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: -0.2,
   },
-  cardSubtitle: { color: '#8b949e', fontSize: 13, lineHeight: 18, fontFamily: 'Montserrat_400Regular' },
-  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardMeta: { color: '#8b949e', fontSize: 13, lineHeight: 18, fontFamily: 'Montserrat_400Regular' },
   iconBubble: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(88, 166, 255, 0.30)',
+    borderTopColor: 'rgba(160, 205, 255, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(240, 246, 252, 0.07)',
+  },
+  startText: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.3 },
+  startArrow: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#222b33',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
   },
-  trashButton: { padding: 5 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
-  tag: {
-    backgroundColor: 'transparent',
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  tagText: {
-    color: '#8b949e',
-    fontSize: 10,
-    letterSpacing: 0.6,
-    fontFamily: 'Montserrat_700Bold',
-  },
-  pressed: { opacity: 0.75 },
-  emptyContainer: {
-    backgroundColor: 'transparent',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+  emptyCard: {
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
+    paddingVertical: 32,
+    paddingHorizontal: 22,
+    gap: 10,
   },
   emptyIcon: {
-    marginBottom: 8,
-    opacity: 0.6,
-  },
-  noWorkoutText: {
-    color: '#8b949e',
-    fontSize: 14,
-    fontFamily: 'Montserrat_700Bold',
-    textAlign: 'center',
-  },
-  createCard: {
-    marginTop: 4,
-    borderStyle: 'dashed',
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
     borderWidth: 1,
-    borderColor: '#30363d',
-    backgroundColor: '#0d1117',
-    borderRadius: 11,
-    paddingVertical: 20,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-  },
-  createInner: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#222b33',
+    borderColor: 'rgba(88, 166, 255, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
+  },
+  emptyTitle: { color: '#f0f6fc', fontSize: 20, fontFamily: 'Montserrat_800ExtraBold' },
+  emptyText: {
+    color: '#8b949e',
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    fontFamily: 'Montserrat_400Regular',
+  },
+  emptyBtn: { marginTop: 8, alignSelf: 'stretch' },
+  createCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderStyle: 'dashed',
+    backgroundColor: 'rgba(22, 27, 34, 0.35)',
+  },
+  createInner: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(46, 160, 67, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(63, 185, 80, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   createTitle: {
     color: '#c9d1d9',
@@ -227,7 +251,6 @@ const styles = StyleSheet.create({
   },
   createSubtitle: {
     color: '#8b949e',
-    marginTop: 4,
     fontSize: 13,
     fontFamily: 'Montserrat_400Regular',
   },
@@ -235,8 +258,7 @@ const styles = StyleSheet.create({
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
-  card: { backgroundColor: '#0d1117', borderColor: '#d0d7de' },
-  tag: { borderColor: '#d0d7de' },
+  iconBubble: { backgroundColor: '#000000', borderColor: '#d0d7de' },
   text: { color: '#ffffff' },
   muted: { color: '#d0d7de' },
 });

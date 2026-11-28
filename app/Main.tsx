@@ -1,19 +1,29 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   BackHandler,
+  Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { BlurTargetView } from 'expo-blur';
 import UndoSnackbar, { type UndoNotice } from './components/accessible/UndoSnackbar';
 import { useA11y } from './accessibility/A11yContext';
 import SyncPill from './components/accessible/SyncPill';
-import { acceptFetchedWorkoutDays, initOfflineSync, loadCachedWorkoutDays } from './services/offlineSync';
+import {
+  cacheWorkoutDays,
+  deleteDay,
+  initOfflineSync,
+  loadCachedWorkoutDays,
+  refreshWorkoutDays,
+  saveDay,
+  subscribeSynced,
+  syncNow,
+} from './services/offlineSync';
 import {
   useFonts,
   Montserrat_400Regular,
@@ -28,13 +38,11 @@ import WorkoutDetail from './screens/WorkoutDetail';
 import History from './screens/History';
 import Account from './screens/Account';
 import TabBar from './components/TabBar';
+import SyncButton from './components/SyncButton';
+import SyncSheet from './components/SyncSheet';
+import { AppBackground, BlurTargetContext, GlassButton, GlassIconButton } from './components/ui/Glass';
+import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from './theme/glass';
 import type { WorkoutDay } from './screens/Home';
-import {
-  fetchWorkoutDays,
-  saveWorkoutDay,
-  updateWorkoutDay,
-  deleteWorkoutDay,
-} from './services/workoutService';
 
 type TabKey = 'home' | 'history' | 'account';
 type ScreenKey = 'workouts' | 'addWorkout';
@@ -63,29 +71,63 @@ export default function Main({ session }: MainProps) {
   const [pendingDelete, setPendingDelete] = useState<{ day: WorkoutDay; index: number } | null>(null);
   const [undo, setUndo] = useState<UndoNotice | null>(null);
 
-  // Load the offline queue and start syncing it whenever the connection is there.
+  // Local-first: the list on the phone is what the screens show and change. It is saved on the
+  // phone after every change; the server copy only replaces it via refreshWorkoutDays, which
+  // layers any changes still waiting to sync on top.
+  const userId = session?.user?.id ?? 'anon';
+  const [daysLoaded, setDaysLoaded] = useState(false);
+  const pendingDeleteRef = useRef<{ day: WorkoutDay; index: number } | null>(null);
   useEffect(() => {
-    initOfflineSync();
+    pendingDeleteRef.current = pendingDelete;
+  }, [pendingDelete]);
+  const [showSyncSheet, setShowSyncSheet] = useState(false);
+  const blurTarget = useRef<View | null>(null);
+
+  const applyServerDays = useCallback((days: WorkoutDay[] | null) => {
+    if (!days) return; // offline: keep what's on screen
+    const hidden = pendingDeleteRef.current?.day.id;
+    setWorkoutDays(hidden ? days.filter((d) => d.id !== hidden) : days);
   }, []);
 
   useEffect(() => {
     let isMounted = true;
-    // Show the cached list right away (works offline), then replace it with the fresh one.
-    loadCachedWorkoutDays().then((cached) => {
-      if (isMounted && cached.length > 0) {
-        setWorkoutDays((current) => (current.length === 0 ? cached : current));
-      }
-    });
-    fetchWorkoutDays()
-      .then(acceptFetchedWorkoutDays)
-      .then((days) => {
-        if (isMounted && days) {
-          setWorkoutDays(days);
-        }
+    (async () => {
+      await initOfflineSync(userId);
+      const cached = await loadCachedWorkoutDays();
+      if (!isMounted) return;
+      setWorkoutDays((current) => (current.length === 0 ? cached : current));
+      setDaysLoaded(true);
+      const fresh = await refreshWorkoutDays();
+      if (isMounted) applyServerDays(fresh);
+    })();
+    // When everything waiting has been sent, pull the server's copy (real ids, other devices).
+    const unsubscribe = subscribeSynced(() => {
+      refreshWorkoutDays().then((days) => {
+        if (isMounted) applyServerDays(days);
       });
+    });
     return () => {
       isMounted = false;
+      unsubscribe();
     };
+  }, [userId, applyServerDays]);
+
+  // Keep the phone copy current, so the app opens with the latest list even offline.
+  useEffect(() => {
+    if (daysLoaded) cacheWorkoutDays(workoutDays);
+  }, [workoutDays, daysLoaded]);
+
+  // The undo window for a day delete is in memory: commit it if the app is sent to the
+  // background, so killing the app doesn't silently bring the day back.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && pendingDeleteRef.current) {
+        deleteDay(pendingDeleteRef.current.day);
+        setPendingDelete(null);
+        setUndo(null);
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   // Android back: close the add/edit screen, then go back to the Home tab, then leave the app.
@@ -122,7 +164,7 @@ export default function Main({ session }: MainProps) {
     const index = workoutDays.findIndex((d) => d.id === dayId);
     if (index === -1) return;
     // A second delete commits the first one right away.
-    if (pendingDelete) deleteWorkoutDay(pendingDelete.day.id);
+    if (pendingDelete) deleteDay(pendingDelete.day);
     setPendingDelete({ day: workoutDays[index], index });
     setWorkoutDays((currentDays) => currentDays.filter((day) => day.id !== dayId));
     setUndo({ key: Date.now(), message: `Deleted ${workoutDays[index].name}` });
@@ -141,17 +183,12 @@ export default function Main({ session }: MainProps) {
     setUndo(null);
   };
 
-  const commitDelete = async () => {
+  // Queued, so it works offline too; it reaches the server whenever there is a connection.
+  const commitDelete = () => {
     const pending = pendingDelete;
     setPendingDelete(null);
     setUndo(null);
-    if (pending) {
-      const ok = await deleteWorkoutDay(pending.day.id);
-      if (!ok) {
-        // Put it back so the list matches the database.
-        setWorkoutDays((currentDays) => [...currentDays, pending.day]);
-      }
-    }
+    if (pending) deleteDay(pending.day);
   };
 
   const openAddScreen = () => {
@@ -179,46 +216,38 @@ export default function Main({ session }: MainProps) {
   const handleCloseDetail = async () => {
     // Refresh workout days so set data is fresh next time the day is opened
     setSelectedWorkoutDay(null);
-    const refreshed = await acceptFetchedWorkoutDays(await fetchWorkoutDays());
-    if (refreshed) setWorkoutDays(refreshed); // null = offline: keep the list on screen
+    applyServerDays(await refreshWorkoutDays()); // null = offline: keep the list on screen
   };
 
+  // Saved on the phone at once (works offline), then queued for the server.
   const handleSaveRoutine = async (day: WorkoutDay): Promise<boolean> => {
-    try {
-      if (editingWorkoutDay) {
-        // Edit mode
-        const ok = await updateWorkoutDay(day);
-        if (ok) {
-          const refreshed = await acceptFetchedWorkoutDays(await fetchWorkoutDays());
-          if (refreshed) setWorkoutDays(refreshed);
-          setEditingWorkoutDay(null);
-          setScreenKey('workouts');
-          setActiveTab('home');
-          return true;
-        }
-        return false;
-      } else {
-        // Create mode
-        const saved = await saveWorkoutDay(day);
-        if (saved) {
-          setWorkoutDays((currentDays) => [...currentDays, saved]);
-          setScreenKey('workouts');
-          setActiveTab('home');
-          return true;
-        }
-        return false;
-      }
-    } catch (err) {
-      console.error('Failed to save workout routine:', err);
-      return false;
+    if (editingWorkoutDay) {
+      const previous = workoutDays.find((d) => d.id === day.id) ?? editingWorkoutDay;
+      setWorkoutDays((currentDays) => currentDays.map((d) => (d.id === day.id ? day : d)));
+      saveDay(day, previous);
+      setEditingWorkoutDay(null);
+    } else {
+      setWorkoutDays((currentDays) => [...currentDays, day]);
+      saveDay(day);
     }
+    setScreenKey('workouts');
+    setActiveTab('home');
+    return true;
+  };
+
+  // Manual sync (the button on the tab screens): send everything, then pull the server copy.
+  const handleManualSync = async () => {
+    const outcome = await syncNow();
+    if (outcome !== 'offline') applyServerDays(await refreshWorkoutDays());
+    return outcome;
   };
 
   // Workout Detail screen – full-screen overlay
   if (selectedWorkoutDay) {
     return (
-      <View style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor="#0b141c" translucent={false} />
+      <View style={[styles.safeArea, hc && hcStyles.bg]}>
+        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+        <AppBackground variant="calm" />
         <WorkoutDetail
           day={selectedWorkoutDay}
           onBack={handleCloseDetail}
@@ -230,8 +259,9 @@ export default function Main({ session }: MainProps) {
 
   if (screenKey === 'addWorkout') {
     return (
-      <View style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor="#0b141c" translucent={false} />
+      <View style={[styles.safeArea, hc && hcStyles.bg]}>
+        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+        <AppBackground variant="calm" />
         <KeyboardAvoidingView
           style={styles.keyboardAvoidingView}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -240,11 +270,15 @@ export default function Main({ session }: MainProps) {
             initialWorkoutDay={editingWorkoutDay}
             onBack={closeAddScreen}
             onSave={handleSaveRoutine}
+            existingNames={workoutDays.filter((d) => d.id !== editingWorkoutDay?.id).map((d) => d.name)}
           />
         </KeyboardAvoidingView>
       </View>
     );
   }
+
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  const eyebrow = activeTab === 'home' ? today : activeTab === 'history' ? 'Your progress' : 'Profile & settings';
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
@@ -253,72 +287,81 @@ export default function Main({ session }: MainProps) {
         style={styles.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.screen, hc && hcStyles.bg]}>
-          <View style={[styles.headerBar, hc && hcStyles.headerBar]}>
+        {/* Everything the floating glass (tab bar, sync button) blurs lives in the target. */}
+        <BlurTargetView ref={blurTarget} style={styles.target}>
+          <AppBackground />
+          <View style={styles.screen}>
             <View style={styles.headerRow}>
               <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel="GymYaki">
-                <MaterialIcons name="fitness-center" size={22} color="#58a6ff" />
-                <Text style={styles.appLabel}>GymYaki</Text>
+                <View style={[styles.brandMark, hc && hcStyles.brandMark]}>
+                  <Image source={require('../assets/splash-logo.png')} style={styles.brandLogo} accessibilityIgnoresInvertColors />
+                </View>
+                <Text style={[styles.appLabel, hc && hcStyles.appLabel]}>GymYaki</Text>
               </View>
 
               <View style={styles.headerActions}>
-                <Pressable
+                <GlassButton
+                  label="New"
+                  icon="add"
+                  variant="primary"
+                  size="sm"
                   onPress={openAddScreen}
-                  accessibilityRole="button"
                   accessibilityLabel="Add workout"
-                  style={({ pressed }) => [styles.addWorkoutPill, pressed && styles.pressed]}
-                >
-                  <MaterialIcons name="add" size={18} color="#fff" />
-                  <Text style={styles.addWorkoutText}>ADD WORKOUT</Text>
-                </Pressable>
-
-                <Pressable
+                  accessibilityHint="Create a new workout routine"
+                />
+                <GlassIconButton
+                  icon="person"
                   onPress={() => setActiveTab('account')}
-                  accessibilityRole="button"
                   accessibilityLabel="Account"
-                  hitSlop={9}
-                  style={({ pressed }) => [
-                    styles.profileBtn,
-                    activeTab === 'account' && styles.profileBtnActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <MaterialIcons
-                    name="account-circle"
-                    size={26}
-                    color={activeTab === 'account' ? '#58a6ff' : '#8b949e'}
-                  />
-                </Pressable>
+                  tone={activeTab === 'account' ? 'accent' : 'glass'}
+                  size={40}
+                />
               </View>
             </View>
-          </View>
 
-          <View style={styles.syncRow}>
-            <SyncPill />
-          </View>
+            <View style={styles.hero}>
+              <Text style={[styles.eyebrow, hc && hcStyles.eyebrow]}>{eyebrow}</Text>
+              <Text style={[styles.title, hc && hcStyles.title]} accessibilityRole="header">
+                {tabTitle}
+              </Text>
+              <SyncPill onPress={() => setShowSyncSheet(true)} />
+            </View>
 
-          <View style={styles.hero}>
-            <Text style={[styles.title, hc && hcStyles.title]} accessibilityRole="header">{tabTitle}</Text>
+            <View style={styles.content}>
+              {activeTab === 'home' ? (
+                <Home
+                  workoutDays={workoutDays}
+                  onRemoveDay={handleRemoveDay}
+                  onOpenAdd={openAddScreen}
+                  onSelectDay={handleSelectDay}
+                />
+              ) : activeTab === 'history' ? (
+                <History />
+              ) : (
+                <Account session={session} />
+              )}
+            </View>
           </View>
+        </BlurTargetView>
 
-          <View style={styles.content}>
-            {activeTab === 'home' ? (
-              <Home
-                workoutDays={workoutDays}
-                onRemoveDay={handleRemoveDay}
-                onOpenAdd={openAddScreen}
-                onSelectDay={handleSelectDay}
-              />
-            ) : activeTab === 'history' ? (
-              <History />
-            ) : (
-              <Account session={session} />
-            )}
+        <BlurTargetContext.Provider value={blurTarget}>
+          <SyncButton
+            onSync={handleManualSync}
+            onOpenDetails={() => setShowSyncSheet(true)}
+            bottom={TAB_BAR_HEIGHT + TAB_BAR_GAP * 2}
+          />
+          <View style={styles.tabBarWrap} pointerEvents="box-none">
+            <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
           </View>
+        </BlurTargetContext.Provider>
 
-          <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
-        </View>
-        <UndoSnackbar undo={undo} onUndo={handleUndoDelete} onExpire={commitDelete} bottom={90} />
+        <UndoSnackbar undo={undo} onUndo={handleUndoDelete} onExpire={commitDelete} bottom={TAB_BAR_HEIGHT + TAB_BAR_GAP * 2} />
+        <SyncSheet
+          visible={showSyncSheet}
+          onClose={() => setShowSyncSheet(false)}
+          onSync={handleManualSync}
+          workoutDays={workoutDays}
+        />
       </KeyboardAvoidingView>
     </View>
   );
@@ -327,17 +370,11 @@ export default function Main({ session }: MainProps) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#0b141c' },
   keyboardAvoidingView: { flex: 1 },
+  target: { flex: 1 },
   screen: {
     flex: 1,
-    backgroundColor: '#0b141c',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerBar: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
-    paddingBottom: 10,
+    paddingHorizontal: 18,
+    paddingTop: 10,
   },
   headerRow: {
     flexDirection: 'row',
@@ -345,61 +382,60 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandMark: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(88, 166, 255, 0.35)',
+    borderTopColor: 'rgba(160, 205, 255, 0.55)',
+  },
+  brandLogo: { width: 26, height: 26 },
   appLabel: {
-    color: '#58a6ff',
-    fontSize: 16,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 18,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: -0.2,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
-  addWorkoutPill: {
-    backgroundColor: '#238636',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    shadowColor: '#238636',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  addWorkoutText: { color: '#fff', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
-  profileBtn: {
-    padding: 2,
-    borderRadius: 16,
-  },
-  profileBtnActive: {
-    backgroundColor: 'rgba(88, 166, 255, 0.15)',
-  },
-  hero: { paddingTop: 14, paddingBottom: 10, gap: 4 },
-  syncRow: { paddingTop: 8 },
-  title: {
-    color: '#c9d1d9',
-    fontSize: 30,
-    lineHeight: 36,
-    fontFamily: 'Montserrat_900Black',
-    letterSpacing: -0.4,
-  },
-  subtitle: {
+  hero: { paddingTop: 22, paddingBottom: 14, gap: 6 },
+  eyebrow: {
     color: '#8b949e',
-    fontSize: 13,
-    lineHeight: 18,
-    maxWidth: 320,
-    fontFamily: 'Montserrat_400Regular',
+    fontSize: 11,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+  },
+  title: {
+    color: '#f0f6fc',
+    fontSize: 34,
+    lineHeight: 40,
+    fontFamily: 'Montserrat_900Black',
+    letterSpacing: -0.8,
+    marginBottom: 4,
   },
   content: { flex: 1, minHeight: 0 },
-  pressed: { opacity: 0.75 },
+  tabBarWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: TAB_BAR_GAP,
+  },
 });
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
   bg: { backgroundColor: '#000000' },
-  headerBar: { borderBottomColor: '#d0d7de' },
   title: { color: '#ffffff' },
+  eyebrow: { color: '#d0d7de' },
+  appLabel: { color: '#ffffff' },
+  brandMark: { backgroundColor: '#000000', borderColor: '#79c0ff' },
 });

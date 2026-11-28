@@ -28,7 +28,9 @@ export default function PrBanner({ pr, onHide }: { pr: PrNotice | null; onHide: 
       accessibilityLabel={`New personal record, ${pr.exName}, ${formatValue(pr.weight)} kilograms for ${pr.reps} reps. Tap to dismiss.`}
       style={styles.banner}
     >
-      <MaterialIcons name="emoji-events" size={26} color="#d29922" />
+      <View style={styles.trophy}>
+        <MaterialIcons name="emoji-events" size={24} color="#e3b341" />
+      </View>
       <View style={styles.textCol}>
         <Text style={styles.kicker}>{pr.kind === 'weight' ? 'NEW PR · HEAVIEST EVER' : 'NEW PR · BEST SET EVER'}</Text>
         <Text style={styles.body} numberOfLines={1}>
@@ -49,19 +51,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#1c1a0f',
+    borderRadius: 22,
+    backgroundColor: 'rgba(38, 31, 12, 0.96)',
     borderWidth: 1,
-    borderColor: '#d29922',
+    borderColor: 'rgba(227, 179, 65, 0.55)',
+    borderTopColor: 'rgba(255, 223, 140, 0.75)',
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
+  trophy: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(227, 179, 65, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(227, 179, 65, 0.4)',
+  },
   textCol: { flex: 1, gap: 2 },
-  kicker: { color: '#d29922', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
-  body: { color: '#c9d1d9', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  kicker: { color: '#e3b341', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.4 },
+  body: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_800ExtraBold' },
 });

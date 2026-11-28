@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useA11y } from '../accessibility/A11yContext';
 import { WEIGHT_STEPS, type A11yPrefs } from '../lib/a11yPrefs';
 import { formatValue } from '../lib/wheel';
+import { AppBackground, GlassCard, GlassIconButton } from '../components/ui/Glass';
 
 type BoolKey = { [K in keyof A11yPrefs]: A11yPrefs[K] extends boolean ? K : never }[keyof A11yPrefs];
 
@@ -13,7 +14,7 @@ const TOGGLES: { key: BoolKey; icon: React.ComponentProps<typeof MaterialIcons>[
     key: 'highContrast',
     icon: 'contrast',
     title: 'High contrast',
-    detail: 'Black background and brighter text on the workout screens. Helps in bright gyms and with low vision.',
+    detail: 'Black background, brighter text and solid panels instead of see-through glass. Helps in bright gyms and with low vision.',
   },
   {
     key: 'leftHanded',
@@ -69,24 +70,18 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
       statusBarTranslucent
     >
       <View style={[styles.root, { paddingTop: insets.top }]}>
+        <AppBackground variant="calm" />
         <View style={styles.header}>
-          <Pressable
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Back to account"
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-          >
-            <MaterialIcons name="arrow-back" size={22} color="#58a6ff" />
-            <Text style={styles.backText}>Back</Text>
-          </Pressable>
+          <GlassIconButton icon="arrow-back" tone="accent" onPress={onClose} accessibilityLabel="Back to account" />
         </View>
 
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+          <Text style={styles.eyebrow}>Settings</Text>
           <Text style={styles.title} accessibilityRole="header">
-            ACCESSIBILITY
+            Accessibility
           </Text>
 
-          <View style={styles.card}>
+          <GlassCard style={styles.card}>
             {TOGGLES.map((t, i) => (
               <Pressable
                 key={t.key}
@@ -97,7 +92,9 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 accessibilityHint={t.detail}
                 style={({ pressed }) => [styles.row, i > 0 && styles.rowBorder, pressed && styles.rowPressed]}
               >
-                <MaterialIcons name={t.icon} size={22} color="#58a6ff" />
+                <View style={styles.rowIcon}>
+                  <MaterialIcons name={t.icon} size={20} color="#58a6ff" />
+                </View>
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>{t.title}</Text>
                   <Text style={styles.rowDetail}>{t.detail}</Text>
@@ -112,10 +109,10 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 </View>
               </Pressable>
             ))}
-          </View>
+          </GlassCard>
 
           <Text style={styles.sectionTitle}>WEIGHT WHEEL STEP</Text>
-          <View style={styles.card}>
+          <GlassCard style={styles.card}>
             <Text style={styles.rowDetail}>How many kg one notch of the weight wheel moves.</Text>
             <View style={styles.segment} accessibilityRole="radiogroup">
               {WEIGHT_STEPS.map((step) => {
@@ -134,10 +131,10 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 );
               })}
             </View>
-          </View>
+          </GlassCard>
 
           <Text style={styles.sectionTitle}>TEXT SIZE</Text>
-          <View style={styles.card}>
+          <GlassCard style={styles.card}>
             <Text style={styles.rowDetail}>
               GymYaki follows your phone&apos;s font size, so bigger text works everywhere, including other apps.
             </Text>
@@ -149,7 +146,7 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
               <MaterialIcons name="text-fields" size={20} color="#58a6ff" />
               <Text style={styles.linkText}>Open phone display settings</Text>
             </Pressable>
-          </View>
+          </GlassCard>
         </ScrollView>
       </View>
     </Modal>
@@ -160,40 +157,52 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0b141c' },
   header: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#21262d',
+    paddingTop: 10,
+    paddingBottom: 4,
   },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, alignSelf: 'flex-start' },
-  backText: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   content: { padding: 16, gap: 12 },
-  title: { color: '#c9d1d9', fontSize: 26, fontFamily: 'Montserrat_900Black', letterSpacing: 1 },
-  sectionTitle: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 1, marginTop: 8 },
+  eyebrow: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, textTransform: 'uppercase' },
+  title: { color: '#f0f6fc', fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8, marginBottom: 4 },
+  sectionTitle: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 10, marginLeft: 4 },
   card: {
-    backgroundColor: '#161b22',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 12,
-    padding: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     gap: 10,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: '#21262d' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: 'rgba(240, 246, 252, 0.07)' },
   rowPressed: { opacity: 0.75 },
+  rowIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+  },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { color: '#c9d1d9', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  rowTitle: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
   rowDetail: { color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Montserrat_400Regular' },
-  segment: { flexDirection: 'row', gap: 8 },
+  segment: {
+    flexDirection: 'row',
+    gap: 4,
+    padding: 4,
+    marginBottom: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(1, 4, 9, 0.35)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 246, 252, 0.08)',
+  },
   segBtn: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 10,
+    minHeight: 44,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segBtnActive: { backgroundColor: 'rgba(88, 166, 255, 0.15)', borderColor: '#58a6ff' },
+  segBtnActive: { backgroundColor: 'rgba(88, 166, 255, 0.18)', borderColor: 'rgba(88, 166, 255, 0.5)' },
   segText: { color: '#8b949e', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
   segTextActive: { color: '#58a6ff' },
   linkBtn: {
@@ -201,8 +210,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    paddingHorizontal: 16,
+    marginBottom: 6,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(88, 166, 255, 0.35)',
     backgroundColor: 'rgba(88, 166, 255, 0.1)',

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Sheen } from '../ui/Glass';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 import { formatClock, remainingSec, REST_ADJUST_SEC, spokenDuration } from '../../lib/session';
 import { useA11y } from '../../accessibility/A11yContext';
@@ -50,6 +52,11 @@ export default function RestTimer({
   if (left === 0) {
     return (
       <View style={[styles.bar, styles.barDone]}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={['#2ea043', '#238636']}
+          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+        />
         <MaterialIcons name="notifications-active" size={22} color="#fff" />
         <Text style={styles.doneText}>REST OVER · NEXT SET</Text>
         <Pressable
@@ -82,7 +89,10 @@ export default function RestTimer({
   return (
     // Left-handed layout puts Skip (the most used button) first, under the left thumb.
     <View style={[styles.bar, hc && hcStyles.bar, prefs.leftHanded && styles.barReversed]}>
-      <View style={[styles.progress, hc && hcStyles.progress, { width: `${progress * 100}%` }]} />
+      {!hc && <Sheen radius={24} />}
+      <View style={[styles.track, hc && hcStyles.track]} pointerEvents="none">
+        <View style={[styles.progress, hc && hcStyles.progress, { width: `${progress * 100}%` }]} />
+      </View>
 
       <Pressable
         onPress={() => onAdjust(-REST_ADJUST_SEC)}
@@ -123,42 +133,60 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: MIN_TOUCH_TARGET + 16,
-    backgroundColor: '#161b22',
-    borderTopWidth: 1,
-    borderTopColor: '#30363d',
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 14,
+    minHeight: MIN_TOUCH_TARGET + 24,
+    borderRadius: 24,
+    backgroundColor: 'rgba(17, 24, 32, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderTopColor: 'rgba(240, 246, 252, 0.20)',
     overflow: 'hidden',
+    marginBottom: 10,
   },
   barReversed: { flexDirection: 'row-reverse' },
-  barDone: { backgroundColor: '#238636', borderTopColor: '#2ea043', justifyContent: 'center' },
-  progress: {
+  barDone: {
+    backgroundColor: '#238636',
+    borderColor: 'rgba(63, 185, 80, 0.8)',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingBottom: 10,
+  },
+  track: {
     position: 'absolute',
-    left: 0,
-    top: 0,
-    height: 3,
+    left: 18,
+    right: 18,
+    bottom: 6,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(240, 246, 252, 0.08)',
+    overflow: 'hidden',
+  },
+  progress: {
+    height: 4,
+    borderRadius: 2,
     backgroundColor: '#58a6ff',
   },
   adjustBtn: {
-    width: MIN_TOUCH_TARGET + 8,
+    width: MIN_TOUCH_TARGET + 4,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#30363d',
-    backgroundColor: '#21262d',
+    borderColor: 'rgba(240, 246, 252, 0.12)',
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  adjustText: { color: '#c9d1d9', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  adjustText: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
   center: { flex: 1, alignItems: 'center' },
-  label: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 1 },
-  time: { color: '#c9d1d9', fontSize: 26, fontFamily: 'Montserrat_800ExtraBold' },
+  label: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6 },
+  time: { color: '#f0f6fc', fontSize: 30, fontFamily: 'Montserrat_900Black', letterSpacing: -0.5 },
   skipBtn: {
     height: MIN_TOUCH_TARGET,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
     borderWidth: 1,
     borderColor: 'rgba(88, 166, 255, 0.35)',
     alignItems: 'center',
@@ -183,8 +211,9 @@ const styles = StyleSheet.create({
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
-  bar: { backgroundColor: '#000000', borderTopColor: '#d0d7de' },
-  progress: { backgroundColor: '#79c0ff', height: 4 },
+  bar: { backgroundColor: '#000000', borderColor: '#d0d7de', borderTopColor: '#d0d7de' },
+  track: { backgroundColor: '#30363d' },
+  progress: { backgroundColor: '#79c0ff' },
   adjustBtn: { backgroundColor: '#000000', borderColor: '#d0d7de' },
   skipBtn: { backgroundColor: '#000000', borderColor: '#79c0ff' },
   text: { color: '#ffffff' },

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { formatClock, formatThousands, spokenDuration, type SessionSummary } from '../lib/session';
+import { GlassButton, Sheen } from './ui/Glass';
 
 // End-of-workout card: the payoff moment. Big numbers, one button.
 export default function WorkoutSummary({
@@ -28,9 +29,12 @@ export default function WorkoutSummary({
     <Modal visible={!!summary} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <MaterialIcons name="emoji-events" size={40} color="#d29922" />
+          <Sheen radius={28} />
+          <View style={styles.trophy}>
+            <MaterialIcons name="emoji-events" size={40} color="#e3b341" />
+          </View>
           <Text style={styles.title} accessibilityRole="header">
-            WORKOUT DONE
+            Workout done
           </Text>
           <Text style={styles.subtitle}>
             {dayName}
@@ -39,7 +43,7 @@ export default function WorkoutSummary({
 
           {prCount > 0 && (
             <View style={styles.prRow} accessible accessibilityLabel={`${prCount} new personal ${prCount === 1 ? 'record' : 'records'}`}>
-              <MaterialIcons name="emoji-events" size={18} color="#d29922" />
+              <MaterialIcons name="emoji-events" size={18} color="#e3b341" />
               <Text style={styles.prText}>
                 {prCount} NEW {prCount === 1 ? 'PR' : 'PRS'}
               </Text>
@@ -58,15 +62,16 @@ export default function WorkoutSummary({
             ))}
           </View>
 
-          <Pressable
+          <GlassButton
+            label="Done"
+            icon="check"
+            variant="primary"
+            size="lg"
             onPress={onClose}
-            accessibilityRole="button"
             accessibilityLabel="Done, back to workouts"
-            style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
-          >
-            <MaterialIcons name="check" size={20} color="#fff" />
-            <Text style={styles.btnText}>DONE</Text>
-          </Pressable>
+            style={styles.btn}
+            textStyle={styles.btnText}
+          />
         </View>
       </View>
     </Modal>
@@ -76,27 +81,40 @@ export default function WorkoutSummary({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: 'rgba(1, 4, 9, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
   card: {
     width: '100%',
-    backgroundColor: '#161b22',
-    borderRadius: 18,
+    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: '#30363d',
-    padding: 20,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderTopColor: 'rgba(240, 246, 252, 0.22)',
+    padding: 22,
     alignItems: 'center',
     gap: 6,
+    overflow: 'hidden',
+  },
+  trophy: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(227, 179, 65, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(227, 179, 65, 0.45)',
+    borderTopColor: 'rgba(255, 223, 140, 0.7)',
   },
   title: {
-    color: '#c9d1d9',
-    fontSize: 22,
+    color: '#f0f6fc',
+    fontSize: 28,
     fontFamily: 'Montserrat_900Black',
-    letterSpacing: 1.2,
-    marginTop: 4,
+    letterSpacing: -0.5,
+    marginTop: 8,
   },
   subtitle: { color: '#8b949e', fontSize: 13, fontFamily: 'Montserrat_400Regular', marginBottom: 8 },
   prRow: {
@@ -106,36 +124,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 99,
-    backgroundColor: '#1c1a0f',
+    backgroundColor: 'rgba(227, 179, 65, 0.14)',
     borderWidth: 1,
-    borderColor: '#d29922',
+    borderColor: 'rgba(227, 179, 65, 0.55)',
     marginBottom: 8,
   },
-  prText: { color: '#d29922', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
+  prText: { color: '#e3b341', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, width: '100%', marginBottom: 8 },
   stat: {
     flexGrow: 1,
     flexBasis: '45%',
-    backgroundColor: '#0d1117',
-    borderRadius: 12,
+    backgroundColor: 'rgba(240, 246, 252, 0.05)',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#21262d',
-    paddingVertical: 14,
+    borderColor: 'rgba(240, 246, 252, 0.09)',
+    borderTopColor: 'rgba(240, 246, 252, 0.16)',
+    paddingVertical: 16,
     alignItems: 'center',
     gap: 4,
   },
-  statValue: { color: '#c9d1d9', fontSize: 24, fontFamily: 'Montserrat_800ExtraBold' },
+  statValue: { color: '#f0f6fc', fontSize: 26, fontFamily: 'Montserrat_900Black' },
   statLabel: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
-  btn: {
-    width: '100%',
-    height: 56,
-    borderRadius: 10,
-    backgroundColor: '#238636',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  btnText: { color: '#fff', fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
-  pressed: { opacity: 0.75 },
+  btn: { alignSelf: 'stretch', marginTop: 4 },
+  btnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
 });

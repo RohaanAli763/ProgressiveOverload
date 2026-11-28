@@ -29,6 +29,19 @@
       "expo-dev-client",
       "expo-web-browser",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0b141c",
+          "dark": {
+            "image": "./assets/splash-logo.png",
+            "backgroundColor": "#0b141c"
+          }
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "GymYaki uses the microphone so you can log sets by voice.",

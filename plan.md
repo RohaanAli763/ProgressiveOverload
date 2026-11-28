@@ -113,6 +113,59 @@ New table in `supabase/migrations/001_set_logs.sql` (written, **you apply it** i
 
 Queue failed `upsertSingleSet` calls in AsyncStorage and flush on NetInfo reconnect. Show a small "offline, N sets pending" pill. Gym basements really do have bad signal.
 
+## Phase 7: Offline everywhere (requested 2026-11-28)
+
+**Status: done 2026-11-28, needs testing on Android (airplane mode + captive Wi-Fi).** Built as planned, with these additions: a manual **sync button** (bottom right, above the tab bar; tap = sync now, hold = details sheet), a server reachability probe before a failure counts (captive gym Wi-Fi), 4s timeout on direct writes (falls back to the queue so Save never spins) and 15s on queued sends, and set saves for a failed routine move to "couldn't sync" with it. `saveSet`/`deleteSet` can no longer fail. Sign out with waiting changes warns but loses nothing (storage is per user and resumes on next sign-in); offline sign out falls back to `scope: 'local'`. Routine create/edit both go through the new `syncWorkoutDay` (upsert by phone-chosen UUID); the old `saveWorkoutDay`/`updateWorkoutDay` are no longer called. Pure logic + tests: `lib/offlineQueue.ts` (`offlineQueue.test.ts`, `offlineQueue.days.test.ts`), `lib/time.ts`.
+
+The goal is that anything you can do online also works offline and syncs later. Only sign in/up stays online-only (sign out gets a warning, see 7e). No schema change and no native rebuild (NetInfo and AsyncStorage are already in).
+
+**Bug found while planning (fix first).** Creating a day offline currently *looks* like it worked. On failure `saveWorkoutDay` returns the unsaved day with its `wd-`/`mg-`/`ex-` ids, and `Main` adds it to the list. It vanishes on the next refresh. Worse, sets logged into it get queued with an `ex-…` exercise id that the server rejects, and since `flush` stops at the first failure, **the whole set queue jams for good**.
+
+### 7a. One queue for everything (`lib/offlineQueue.ts`, pure + tests)
+- New entry kinds next to `upsertSet`/`deleteSet`: `createDay` (full day snapshot), `updateDay` (full snapshot) and `deleteDay`.
+- Merge rules: an edit to a day that hasn't synced yet folds into its `createDay`. Repeated edits keep only the latest snapshot. Deleting a never-synced day drops its create, its edits and its set writes (nothing reaches the server).
+- The id map covers all temp ids (`wd-`, `mg-`, `ex-`, `new-`). Set writes get their `exerciseId` remapped too, not just the set id. The queue is first-in, first-out, so sets for a new exercise always go after the `createDay` that makes it.
+- **Poison entries.** Right now an entry the server rejects (a real error, not the network) blocks everything behind it forever. Give each entry an attempt count. After 3 real failures it moves to a "couldn't sync" list, which the UI offers to retry or discard (7e).
+
+### 7b. Retry-safe day writes (`services/workoutService.ts`)
+- `saveWorkoutDay` / `updateWorkoutDay` currently log errors and carry on. Make them report success or failure honestly and return the `{tempId: realId}` map.
+- **Retry safety (recommended approach):** when a new day/muscle group/exercise is queued, generate its database UUID on the phone and keep it in the queue entry. The local id keeps its `mg-`/`ex-` prefix, so the insert-vs-update logic is untouched. The flush inserts with that explicit id (`upsert … onConflict: 'id'`). A retry after a lost reply then hits the same row, never a duplicate, and never merges into a different same-named day (which "upsert by name" would do). RLS only checks `user_id`, so explicit ids are allowed.
+- If a create fails halfway (the day row exists, some exercises don't), the retry just upserts the rest by id.
+- Note: deleting a muscle group or exercise cascades to its sets on the server (`on delete cascade`), so queued set writes for a deleted exercise get dropped from the queue.
+
+### 7c. Local-first workout list (`Main.tsx`, `offlineSync.ts`)
+- The cached list becomes the thing screens read and write. Create, edit, delete and set saves update the list and the cache right away, then queue the server write. A server fetch replaces the cache only once the queue is empty. Until then, queued changes are layered on top (an extended `applyPending`).
+- This also fixes a quieter issue: today, after logging offline, the cached list on Home stays stale until the next online fetch.
+- `AddWorkout` saving offline: no more "Failed to insert row into Supabase" alert. The day appears at once with a "saved on phone" note.
+- Day delete: keep the 5s undo, then queue `deleteDay`. While here, also commit a pending delete when the app goes to the background (fixes the "killed during undo" gap).
+
+### 7d. History and PRs offline (`History.tsx`, `WorkoutDetail.tsx`)
+- Cache `fetchImprovements` and `fetchSetLogs` results on the phone, like the days cache. When offline, show the cache with a "Last updated <time>" line instead of an empty screen.
+- Layer queued set logs (`upsertSet.log`) on top, so today's offline sets show in charts, week stats and the streak.
+- Commits (green squares) come from the DB trigger, so an offline workout's commits only exist after sync. Proposal: show *predicted* commits (one per exercise per day where weight or reps changed, same rule as the trigger) in a lighter green until synced.
+- PR detection in `WorkoutDetail` uses the cached set logs when offline, so PR banners still fire.
+
+### 7e. Sync feedback (HCI: visibility of system status)
+- `SyncPill` counts every kind of change. Tapping it opens a sheet listing what's waiting ("New day: Push", "3 sets on Bench Press"), plus anything in the couldn't-sync list with **Retry** / **Discard**.
+- Home cards for days that haven't synced yet show a small cloud-off icon (with a TalkBack label).
+- Queue and caches are stored **per user** (key includes the user id), so signing into another account never sends or shows someone else's changes.
+- Sign out with unsynced changes: confirm dialog "N changes haven't synced yet and will be lost. Sign out anyway?"
+
+### 7f. Conflicts (kept simple: one user, usually one phone)
+Last write wins. Editing the same routine on two devices while both are offline isn't handled, just documented. Creating a day offline whose name already exists on the server (made on another device) fails on `unique (user_id, name)`. That goes to the couldn't-sync list with a "rename it" hint.
+
+### Order
+7a + 7b (with the jam bug fix) → 7c → 7e → 7d. Each step ends with tsc / lint / tests and an airplane-mode check on Android: create a day, log sets into it, edit it, delete one, kill the app, reconnect, and confirm everything shows up in Supabase.
+
+## Phase 8: Splash screen + "liquid glass" UI (requested 2026-11-28)
+
+**Status: done 2026-11-28, needs a native rebuild (expo-splash-screen is new) and an Android look-over.**
+- **Splash:** `expo-splash-screen` (~57.0.12) plugin in `app.json` shows `assets/splash-logo.png` (the icon's mark, tinted, transparent; made from `iconapp.png`) on `#0b141c`. `App.tsx` keeps it up until fonts + stored session are ready, then `SplashIntro` takes over seamlessly (same logo/size) and animates into the app (~1s; a short fade with reduce motion).
+- **Design system:** `app/theme/glass.ts` (radii, glass fills/borders, gradients, fonts, tab bar sizes) and `app/components/ui/` (`Glass.tsx`: `AppBackground` soft SVG glows, `GlassCard`, `GlassPressable`, `GlassButton` pill variants primary/accent/glass/danger, `GlassIconButton`, `GlassChip`, `SectionLabel`, `Sheen`; `GlassSheet.tsx` bottom sheet). Same colors as before. Real blur (`expo-blur` `BlurView` + `BlurTargetView`, `dimezisBlurViewSdk31Plus`) only on floating chrome (tab bar, sync button, toast); lists use a translucent fill + light top edge + sheen over the glowing background (cheap on Android).
+- **Screens:** floating capsule tab bar with a lit "lens" for the active tab, big titles with an eyebrow line, glass cards everywhere, pill buttons, wheels with a glass lens and fading edges, floating Start/Finish bar with the rest timer above it, bottom sheets for menus and set entry, glass summary/PR/undo. High contrast turns every glass surface solid (now also on History/Account/Auth/AddWorkout via the shared components).
+- Visually checked with a temporary web preview + headless Edge screenshots (removed afterwards); not yet seen on a phone.
+
+
 ---
 
 ## Order and effort
@@ -126,6 +179,8 @@ Queue failed `upsertSingleSet` calls in AsyncStorage and flush on NetInfo reconn
 | 4 | Progress / PRs | no (svg in batch) | `set_logs` (approved) | M |
 | 5 | Voice | no (in batch) | no | M |
 | 6 | Offline queue | no (netinfo in batch) | no | S–M |
+| 7 | Offline everywhere | no | no | L |
+| 8 | Splash + glass UI | yes (expo-splash-screen) | no | L |
 
 Suggested start: **0 → 1**. Everything native is in the Phase 0 batch, so after that one rebuild no later phase needs another.
 

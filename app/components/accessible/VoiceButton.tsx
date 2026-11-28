@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   btn: {
     minHeight: MIN_TOUCH_TARGET + 4,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(88, 166, 255, 0.45)',
     backgroundColor: 'rgba(88, 166, 255, 0.1)',

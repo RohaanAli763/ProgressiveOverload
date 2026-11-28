@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 import { useA11y } from '../../accessibility/A11yContext';
+import GlassSheet from '../ui/GlassSheet';
+import { GlassButton } from '../ui/Glass';
 
 // Hick's law: keep 1-2 primary actions visible, move rarer ones behind a ⋮ button.
 // Opens as a bottom sheet with full-width rows: easier to hit one-handed than a small dropdown.
@@ -25,6 +27,7 @@ export default function OverflowMenu({
 }) {
   const [open, setOpen] = useState(false);
   const { prefs } = useA11y();
+  const hc = prefs.highContrast;
 
   return (
     <>
@@ -35,52 +38,33 @@ export default function OverflowMenu({
         hitSlop={4}
         style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
       >
-        <MaterialIcons name="more-vert" size={22} color={prefs.highContrast ? '#ffffff' : '#8b949e'} />
+        <MaterialIcons name="more-horiz" size={22} color={hc ? '#ffffff' : '#8b949e'} />
       </Pressable>
 
-      <Modal
-        visible={open}
-        transparent
-        animationType={prefs.reduceMotion ? 'none' : 'slide'}
-        onRequestClose={() => setOpen(false)}
-        statusBarTranslucent
-      >
-        <View style={styles.overlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setOpen(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Close menu"
-          />
-          <View style={styles.sheet}>
-            <View style={styles.grabber} />
-            <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-              {title}
-            </Text>
-            {items.map((item) => (
-              <Pressable
-                key={item.key}
-                onPress={() => {
-                  setOpen(false);
-                  item.onPress();
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-              >
-                <MaterialIcons name={item.icon} size={22} color={item.destructive ? '#f85149' : '#58a6ff'} />
-                <Text style={[styles.itemText, item.destructive && styles.itemTextDestructive]}>{item.label}</Text>
-              </Pressable>
-            ))}
+      <GlassSheet visible={open} onClose={() => setOpen(false)} title={title} closeLabel="Close menu">
+        <View style={styles.list}>
+          {items.map((item) => (
             <Pressable
-              onPress={() => setOpen(false)}
+              key={item.key}
+              onPress={() => {
+                setOpen(false);
+                item.onPress();
+              }}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.item, hc && hcStyles.item, pressed && styles.itemPressed]}
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <View style={[styles.iconWrap, item.destructive && styles.iconWrapDanger, hc && hcStyles.iconWrap]}>
+                <MaterialIcons name={item.icon} size={20} color={item.destructive ? '#f85149' : hc ? '#79c0ff' : '#58a6ff'} />
+              </View>
+              <Text style={[styles.itemText, hc && hcStyles.text, item.destructive && styles.itemTextDestructive]}>
+                {item.label}
+              </Text>
+              <MaterialIcons name="chevron-right" size={20} color={hc ? '#d0d7de' : '#8b949e'} />
             </Pressable>
-          </View>
+          ))}
         </View>
-      </Modal>
+        <GlassButton label="Cancel" variant="glass" onPress={() => setOpen(false)} style={styles.cancel} />
+      </GlassSheet>
     </>
   );
 }
@@ -92,57 +76,39 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(240, 246, 252, 0.05)',
   },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: '#161b22',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: '#30363d',
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 24,
-    gap: 4,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#30363d',
-    marginBottom: 6,
-  },
-  title: {
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 0.8,
-    paddingHorizontal: 8,
-    paddingBottom: 6,
-    textTransform: 'uppercase',
-  },
+  list: { gap: 8 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    minHeight: 56,
+    minHeight: 60,
     paddingHorizontal: 12,
-    borderRadius: 10,
-  },
-  itemPressed: { backgroundColor: '#21262d' },
-  itemText: { color: '#c9d1d9', fontSize: 16, fontFamily: 'Montserrat_700Bold' },
-  itemTextDestructive: { color: '#f85149' },
-  cancel: {
-    marginTop: 6,
-    minHeight: 52,
-    borderRadius: 10,
+    borderRadius: 18,
+    backgroundColor: 'rgba(240, 246, 252, 0.05)',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'rgba(240, 246, 252, 0.08)',
+  },
+  itemPressed: { backgroundColor: 'rgba(88, 166, 255, 0.12)' },
+  iconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
   },
-  cancelText: { color: '#8b949e', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  iconWrapDanger: { backgroundColor: 'rgba(248, 81, 73, 0.14)' },
+  itemText: { flex: 1, color: '#f0f6fc', fontSize: 16, fontFamily: 'Montserrat_700Bold' },
+  itemTextDestructive: { color: '#f85149' },
+  cancel: { marginTop: 12 },
   pressed: { opacity: 0.75 },
+});
+
+// High contrast overrides (highContrastPalette in tokens.ts).
+const hcStyles = StyleSheet.create({
+  item: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  iconWrap: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#79c0ff' },
+  text: { color: '#ffffff' },
 });
