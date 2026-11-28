@@ -136,6 +136,7 @@ export type ExerciseOverview = {
   sessions: number;
   lastDate: string;
   bestWeight: number;
+  improvement: number; // kg, top weight of the last session minus the first (can be negative)
   trend: string;
 };
 
@@ -152,11 +153,25 @@ export function exerciseOverviews(logs: SetLog[]): ExerciseOverview[] {
         sessions: series.length,
         lastDate: series.length ? series[series.length - 1].date : '',
         bestWeight: series.reduce((m, p) => Math.max(m, p.bestWeight), 0),
+        improvement: series.length ? round1(series[series.length - 1].bestWeight - series[0].bestWeight) : 0,
         trend: trendSummary(series),
       };
     })
     .filter((o) => o.sessions > 0)
     .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
+}
+
+export type OverviewSort = 'recent' | 'best' | 'improved';
+
+// The Progress page list: optional name search (case-insensitive), then the chosen order.
+// Ties keep the most recently trained first.
+export function sortOverviews(rows: ExerciseOverview[], query: string, sort: OverviewSort): ExerciseOverview[] {
+  const q = query.trim().toLowerCase();
+  const list = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : [...rows];
+  const recent = (a: ExerciseOverview, b: ExerciseOverview) => b.lastDate.localeCompare(a.lastDate);
+  if (sort === 'best') return list.sort((a, b) => b.bestWeight - a.bestWeight || recent(a, b));
+  if (sort === 'improved') return list.sort((a, b) => b.improvement - a.improvement || recent(a, b));
+  return list.sort(recent);
 }
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

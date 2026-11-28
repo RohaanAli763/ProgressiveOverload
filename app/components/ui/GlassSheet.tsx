@@ -78,10 +78,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 10,
     borderRadius: radii.xl,
-    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    backgroundColor: '#10171f',
     borderWidth: 1,
     borderColor: glass.border,
-    borderTopColor: glass.borderTop,
     overflow: 'hidden',
     maxHeight: '88%',
   },
@@ -90,12 +89,12 @@ const styles = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: 'rgba(240, 246, 252, 0.25)',
+    backgroundColor: '#4c5258',
     marginBottom: 12,
   },
   header: { gap: 4, marginBottom: 14 },
   title: { color: colors.textStrong, fontSize: 20, fontFamily: fonts.black, letterSpacing: -0.2 },
-  subtitle: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
+  subtitle: { color: colors.muted, fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
 });
 
 const hcStyles = StyleSheet.create({

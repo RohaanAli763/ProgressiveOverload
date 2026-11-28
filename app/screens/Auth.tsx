@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   },
   logo: { width: 60, height: 60 },
   offlineNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  offlineNoteText: { flexShrink: 1, color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Montserrat_400Regular' },
+  offlineNoteText: { flexShrink: 1, color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -216,10 +216,9 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 32,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1e2c3d',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.32)',
-    borderTopColor: 'rgba(160, 205, 255, 0.6)',
+    borderColor: '#2b4769',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
@@ -235,7 +234,8 @@ const styles = StyleSheet.create({
   tagline: {
     color: '#8b949e',
     fontSize: 14,
-    fontFamily: 'Montserrat_400Regular',
+    lineHeight: 20,
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
   },
   card: {
@@ -252,8 +252,8 @@ const styles = StyleSheet.create({
   welcomeSubtitle: {
     color: '#8b949e',
     fontSize: 13,
-    lineHeight: 18,
-    fontFamily: 'Montserrat_400Regular',
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -261,9 +261,9 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(248, 81, 73, 0.12)',
+    backgroundColor: '#312127',
     borderWidth: 1,
-    borderColor: 'rgba(248, 81, 73, 0.3)',
+    borderColor: '#5a2b2e',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -272,7 +272,8 @@ const styles = StyleSheet.create({
   errorText: {
     color: '#f85149',
     fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     flex: 1,
   },
   googleButton: {
@@ -327,7 +328,8 @@ const styles = StyleSheet.create({
   },
   footerNote: {
     color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
   },
 });

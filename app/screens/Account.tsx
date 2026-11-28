@@ -13,7 +13,7 @@ import AccessibilitySettings from './AccessibilitySettings';
 import { useSyncStatus } from '../services/offlineSync';
 import { formatAgo } from '../lib/time';
 import { GlassButton, GlassCard, GlassPressable } from '../components/ui/Glass';
-import { TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
+import { TAB_SCREEN_BOTTOM_PADDING, typography } from '../theme/glass';
 
 interface AccountProps {
   session?: Session | null;
@@ -123,7 +123,7 @@ export default function Account({ session }: AccountProps) {
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
+    gap: 16,
     paddingBottom: TAB_SCREEN_BOTTOM_PADDING,
   },
   card: {
@@ -139,9 +139,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(88, 166, 255, 0.15)',
+    backgroundColor: '#203043',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.4)',
+    borderColor: '#30537a',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -152,12 +152,11 @@ const styles = StyleSheet.create({
   },
   profileDetails: {
     flex: 1,
-    gap: 4,
+    gap: 6,
   },
   emailText: {
     color: '#f0f6fc',
-    fontSize: 16,
-    fontFamily: 'Montserrat_700Bold',
+    ...typography.title,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -172,8 +171,8 @@ const styles = StyleSheet.create({
   },
   statusText: {
     color: '#3fb950',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    ...typography.caption,
+    fontSize: 13,
   },
   divider: {
     height: 1,
@@ -196,16 +195,16 @@ const styles = StyleSheet.create({
   },
   infoValue: {
     color: '#c9d1d9',
-    fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
-    marginTop: 2,
+    ...typography.detail,
+    marginTop: 4,
   },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 72,
-    paddingHorizontal: 14,
+    gap: 14,
+    minHeight: 80,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   settingsIcon: {
     width: 42,
@@ -213,12 +212,12 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#1f2e41',
   },
-  settingsIconWarn: { backgroundColor: 'rgba(210, 153, 34, 0.16)' },
-  settingsText: { flex: 1, gap: 2 },
-  settingsTitle: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  settingsDetail: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  settingsIconWarn: { backgroundColor: '#342f22' },
+  settingsText: { flex: 1, gap: 4 },
+  settingsTitle: { color: '#f0f6fc', ...typography.title },
+  settingsDetail: { color: '#8b949e', ...typography.detail },
   signOutButton: {
     marginTop: 6,
   },

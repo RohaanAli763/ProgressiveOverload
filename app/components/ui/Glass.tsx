@@ -1,7 +1,6 @@
-import React, { createContext, useContext, type RefObject } from 'react';
+import React, { createContext, type RefObject } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,9 +11,6 @@ import {
   type View as RNView,
   type ViewStyle,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useA11y } from '../../accessibility/A11yContext';
 import { colors, fonts, glass, radii } from '../../theme/glass';
@@ -29,34 +25,15 @@ type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 export const BlurTargetContext = createContext<RefObject<RNView | null> | null>(null);
 
 // ── Background ─────────────────────────────────────────────────────────────────
-// Soft glows behind the glass so its translucency reads. Static SVG: cheap to draw.
+// Plain solid background (palette bg, or black in high contrast).
 
-export function AppBackground({ variant = 'default' }: { variant?: 'default' | 'calm' }) {
+export function AppBackground(_props: { variant?: 'default' | 'calm' }) {
   const { prefs } = useA11y();
-  if (prefs.highContrast) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000000' }]} />;
-  const strong = variant === 'default';
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]}>
-      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 200">
-        <Defs>
-          <RadialGradient id="glowBlue" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#58a6ff" stopOpacity={strong ? 0.26 : 0.16} />
-            <Stop offset="1" stopColor="#58a6ff" stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient id="glowGreen" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#2ea043" stopOpacity={strong ? 0.18 : 0.1} />
-            <Stop offset="1" stopColor="#2ea043" stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient id="glowViolet" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#6e7bff" stopOpacity={strong ? 0.14 : 0.08} />
-            <Stop offset="1" stopColor="#6e7bff" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="-45" y="-40" width="120" height="120" fill="url(#glowBlue)" />
-        <Rect x="35" y="55" width="100" height="100" fill="url(#glowViolet)" />
-        <Rect x="-30" y="120" width="120" height="120" fill="url(#glowGreen)" />
-      </Svg>
-    </View>
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: prefs.highContrast ? '#000000' : colors.bg }]}
+    />
   );
 }
 
@@ -73,15 +50,9 @@ const toneFill: Record<Tone, { backgroundColor: string; borderColor: string }> =
   warn: { backgroundColor: glass.warnFill, borderColor: glass.warnBorder },
 };
 
-export function Sheen({ radius }: { radius?: number }) {
-  return (
-    <LinearGradient
-      pointerEvents="none"
-      colors={glass.sheen as unknown as [string, string, string]}
-      locations={[0, 0.4, 1]}
-      style={[StyleSheet.absoluteFill, radius !== undefined && { borderRadius: radius }]}
-    />
-  );
+// Kept so existing callers compile; surfaces are flat now, so it draws nothing.
+export function Sheen(_props: { radius?: number }) {
+  return null;
 }
 
 export function GlassCard({
@@ -89,17 +60,16 @@ export function GlassCard({
   style,
   tone = 'default',
   radius = radii.lg,
-  blur = false,
+  blur: _blur,
   ...rest
 }: {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   tone?: Tone;
   radius?: number;
-  blur?: boolean; // real blur (floating chrome only; lists use the cheaper translucent fill)
+  blur?: boolean; // ignored: surfaces are solid now (kept so callers compile)
 } & Omit<React.ComponentProps<typeof View>, 'style'>) {
   const { prefs } = useA11y();
-  const target = useContext(BlurTargetContext);
   if (prefs.highContrast) {
     return (
       <View style={[styles.panel, { borderRadius: radius }, hc.panel, style]} {...rest}>
@@ -109,16 +79,6 @@ export function GlassCard({
   }
   return (
     <View style={[styles.panel, { borderRadius: radius }, toneFill[tone], style]} {...rest}>
-      {blur && (
-        <BlurView
-          intensity={40}
-          tint="dark"
-          blurMethod="dimezisBlurViewSdk31Plus"
-          blurTarget={Platform.OS === 'android' ? target ?? undefined : undefined}
-          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
-        />
-      )}
-      <Sheen radius={radius} />
       {children}
     </View>
   );
@@ -150,7 +110,6 @@ export function GlassPressable({
         pressed && !prefs.highContrast && { backgroundColor: glass.fillPressed },
       ]}
     >
-      {!prefs.highContrast && <Sheen radius={radius} />}
       {children}
     </Pressable>
   );
@@ -196,7 +155,7 @@ export function GlassButton({
       : variant === 'accent'
         ? isHc ? '#79c0ff' : colors.accent
         : variant === 'danger'
-          ? colors.danger
+          ? '#ffffff'
           : isHc ? '#ffffff' : colors.text;
   const fontSize = size === 'sm' ? 12 : size === 'lg' ? 15 : 13;
   const iconSize = size === 'sm' ? 16 : 20;
@@ -207,7 +166,7 @@ export function GlassButton({
       : variant === 'accent'
         ? isHc ? { backgroundColor: '#000000', borderColor: '#79c0ff' } : { backgroundColor: glass.accentFill, borderColor: glass.accentBorder }
         : variant === 'danger'
-          ? isHc ? { backgroundColor: '#000000', borderColor: colors.danger } : { backgroundColor: glass.dangerFill, borderColor: glass.dangerBorder }
+          ? isHc ? { backgroundColor: '#8e1519', borderColor: '#ffffff' } : { backgroundColor: '#da3633', borderColor: '#f85149' }
           : isHc ? { backgroundColor: '#000000', borderColor: '#d0d7de' } : { backgroundColor: glass.fillSubtle, borderColor: glass.border };
 
   return (
@@ -228,16 +187,6 @@ export function GlassButton({
         pressed && styles.pressedBtn,
       ]}
     >
-      {variant === 'primary' && !isHc && (
-        <LinearGradient
-          pointerEvents="none"
-          colors={glass.actionGradient as unknown as [string, string]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]}
-        />
-      )}
-      {!isHc && <Sheen radius={radii.pill} />}
       {loading ? (
         <ActivityIndicator size="small" color={fg} />
       ) : (
@@ -363,22 +312,19 @@ export function SectionLabel({ children, style }: { children: React.ReactNode; s
 const styles = StyleSheet.create({
   panel: {
     borderWidth: 1,
-    borderTopColor: glass.borderTop,
     overflow: 'hidden',
   },
   pressedPanel: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   btn: {
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderTopColor: glass.borderTop,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   btnPrimary: {
     backgroundColor: colors.action,
-    borderColor: 'rgba(63, 185, 80, 0.55)',
-    borderTopColor: 'rgba(255, 255, 255, 0.35)',
+    borderColor: '#2d723b',
   },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnText: { fontFamily: fonts.bold, letterSpacing: 0.4 },

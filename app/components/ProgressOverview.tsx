@@ -1,109 +1,160 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import ExerciseProgress from './ExerciseProgress';
-import { toLocalDateStr } from '../lib/commits';
-import { exerciseOverviews, shortDate, weekStats, type SetLog } from '../lib/progress';
+import { exerciseOverviews, shortDate, sortOverviews, type OverviewSort, type SetLog } from '../lib/progress';
 import { formatValue } from '../lib/wheel';
 import { GlassCard } from './ui/Glass';
+import { colors, fonts, glass, radii } from '../theme/glass';
 
-// History tab "Progress" card: weekly streak and one row per exercise; a row opens its chart.
+const SORTS: { key: OverviewSort; label: string }[] = [
+  { key: 'recent', label: 'Recent' },
+  { key: 'best', label: 'Heaviest' },
+  { key: 'improved', label: 'Most improved' },
+];
+
+// Search only earns its space once the list is long.
+const SEARCH_FROM = 6;
+
+// History's "Progress" view: one row per exercise ever logged, with search and sorting; a row
+// opens its chart. Weekly stats live in the Activity view's stats grid.
 export default function ProgressOverview({ logs }: { logs: SetLog[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<OverviewSort>('recent');
 
   const rows = useMemo(() => exerciseOverviews(logs), [logs]);
-  const week = useMemo(
-    () => weekStats(logs.map((l) => toLocalDateStr(new Date(l.loggedAt))), new Date()),
-    [logs]
-  );
+  const shown = useMemo(() => sortOverviews(rows, query, sort), [rows, query, sort]);
   const selectedLogs = useMemo(
     () => (selectedId ? logs.filter((l) => l.exerciseId === selectedId) : []),
     [logs, selectedId]
   );
   const selectedName = rows.find((r) => r.exerciseId === selectedId)?.name ?? null;
 
+  if (rows.length === 0) {
+    return (
+      <GlassCard style={styles.emptyCard}>
+        <MaterialIcons name="show-chart" size={28} color={colors.muted} />
+        <Text style={styles.emptyText}>No sets logged yet.</Text>
+        <Text style={styles.emptySub}>Save a set in a workout and its progress shows up here.</Text>
+      </GlassCard>
+    );
+  }
+
   return (
-    <GlassCard style={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">
-        Progress
+    <View style={styles.page}>
+      <Text style={styles.count}>
+        {rows.length} {rows.length === 1 ? 'exercise' : 'exercises'} tracked
       </Text>
 
-      <View style={styles.weekRow}>
-        <View style={styles.weekStat} accessible accessibilityLabel={`${week.daysThisWeek} workout days this week`}>
-          <View style={[styles.weekIcon, { backgroundColor: 'rgba(88, 166, 255, 0.14)' }]}>
-            <MaterialIcons name="event-available" size={18} color="#58a6ff" />
-          </View>
-          <Text style={styles.weekVal}>{week.daysThisWeek}</Text>
-          <Text style={styles.weekLabel}>THIS WEEK</Text>
+      {rows.length >= SEARCH_FROM && (
+        <View style={styles.search}>
+          <MaterialIcons name="search" size={20} color={colors.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search exercises"
+            placeholderTextColor="#7d8590"
+            style={styles.searchInput}
+            accessibilityLabel="Search exercises"
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
+              <MaterialIcons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          )}
         </View>
-        <View style={styles.weekStat} accessible accessibilityLabel={`${week.streakWeeks} week streak`}>
-          <View style={[styles.weekIcon, { backgroundColor: 'rgba(210, 153, 34, 0.16)' }]}>
-            <MaterialIcons name="local-fire-department" size={18} color="#d29922" />
-          </View>
-          <Text style={styles.weekVal}>{week.streakWeeks}</Text>
-          <Text style={styles.weekLabel}>WEEK STREAK</Text>
-        </View>
-      </View>
-
-      {rows.length === 0 ? (
-        <View style={styles.empty}>
-          <MaterialIcons name="show-chart" size={24} color="#8b949e" />
-          <Text style={styles.emptyText}>No sets logged yet.</Text>
-          <Text style={styles.emptySub}>Save a set in a workout and its progress shows up here.</Text>
-        </View>
-      ) : (
-        rows.map((r) => (
-          <Pressable
-            key={r.exerciseId}
-            onPress={() => setSelectedId(r.exerciseId)}
-            accessibilityRole="button"
-            accessibilityLabel={`${r.name}. Best ${formatValue(r.bestWeight)} kilograms. ${r.trend}. ${r.sessions} sessions.`}
-            accessibilityHint="Opens the progress chart"
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <View style={styles.rowMain}>
-              <Text style={styles.rowName} numberOfLines={1}>
-                {r.name}
-              </Text>
-              <Text style={styles.rowTrend} numberOfLines={1}>
-                {r.trend} · last {shortDate(r.lastDate)}
-              </Text>
-            </View>
-            <View style={styles.bestPill}>
-              <Text style={styles.rowBest}>{formatValue(r.bestWeight)} kg</Text>
-            </View>
-            <MaterialIcons name="chevron-right" size={20} color="#8b949e" />
-          </Pressable>
-        ))
       )}
 
+      <View style={styles.sortRow} accessibilityRole="radiogroup" accessibilityLabel="Sort exercises">
+        {SORTS.map((o) => {
+          const on = sort === o.key;
+          return (
+            <Pressable
+              key={o.key}
+              onPress={() => setSort(o.key)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={({ pressed }) => [styles.sortChip, on && styles.sortChipOn, pressed && styles.pressed]}
+            >
+              <Text style={[styles.sortText, on && styles.sortTextOn]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <GlassCard style={styles.card}>
+        {shown.length === 0 ? (
+          <Text style={styles.noMatch}>No exercise matches “{query.trim()}”.</Text>
+        ) : (
+          shown.map((r, i) => (
+            <Pressable
+              key={r.exerciseId}
+              onPress={() => setSelectedId(r.exerciseId)}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.name}. Best ${formatValue(r.bestWeight)} kilograms. ${r.trend}. ${r.sessions} sessions.`}
+              accessibilityHint="Opens the progress chart"
+              style={({ pressed }) => [styles.row, i === 0 && styles.rowFirst, pressed && styles.pressed]}
+            >
+              <View style={styles.rowMain}>
+                <Text style={styles.rowName} numberOfLines={1}>
+                  {r.name}
+                </Text>
+                <Text style={styles.rowTrend} numberOfLines={1}>
+                  <Text style={r.improvement > 0 ? styles.up : r.improvement < 0 ? styles.down : undefined}>{r.trend}</Text>
+                  {` · ${r.sessions} ${r.sessions === 1 ? 'session' : 'sessions'} · last ${shortDate(r.lastDate)}`}
+                </Text>
+              </View>
+              <View style={styles.bestPill}>
+                <Text style={styles.rowBest}>{formatValue(r.bestWeight)} kg</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={20} color={colors.muted} />
+            </Pressable>
+          ))
+        )}
+      </GlassCard>
+
       <ExerciseProgress name={selectedName} logs={selectedLogs} onClose={() => setSelectedId(null)} />
-    </GlassCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: 16,
-    gap: 8,
-  },
-  title: { color: '#f0f6fc', fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
-  weekRow: { flexDirection: 'row', gap: 10, marginBottom: 4 },
-  weekStat: {
-    flex: 1,
+  page: { gap: 12 },
+  count: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold, letterSpacing: 0.4, marginLeft: 4 },
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(240, 246, 252, 0.04)',
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: radii.pill,
+    backgroundColor: '#161b22',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.08)',
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+    borderColor: '#30363d',
   },
-  weekIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  weekVal: { color: '#f0f6fc', fontSize: 20, fontFamily: 'Montserrat_900Black' },
-  weekLabel: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5, flexShrink: 1 },
+  searchInput: { flex: 1, color: colors.textStrong, fontSize: 15, fontFamily: 'Inter_400Regular', paddingVertical: 10 },
+  sortRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sortChip: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: '#161b22',
+    borderWidth: 1,
+    borderColor: '#30363d',
+  },
+  sortChipOn: { backgroundColor: glass.accentFill, borderColor: glass.accentBorder },
+  sortText: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
+  sortTextOn: { color: colors.accent, fontFamily: fonts.extraBold },
+  card: { paddingHorizontal: 16, paddingVertical: 4 },
+  noMatch: { color: colors.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', paddingVertical: 16, textAlign: 'center' },
+  rowFirst: { borderTopWidth: 0 },
+  up: { color: colors.actionBright },
+  down: { color: colors.danger },
+  emptyCard: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20, gap: 6 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -111,22 +162,21 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(240, 246, 252, 0.07)',
+    borderTopColor: '#252a31',
   },
-  rowMain: { flex: 1, gap: 2 },
+  rowMain: { flex: 1, gap: 4 },
   rowName: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  rowTrend: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  rowTrend: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   bestPill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1e2c3d',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.3)',
+    borderColor: '#2a4564',
   },
   rowBest: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold' },
-  empty: { alignItems: 'center', paddingVertical: 16, gap: 4 },
   emptyText: { color: '#c9d1d9', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  emptySub: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_400Regular', textAlign: 'center' },
+  emptySub: { color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   pressed: { opacity: 0.75 },
 });

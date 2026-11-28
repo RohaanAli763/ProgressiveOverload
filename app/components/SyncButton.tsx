@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     height: SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(24, 44, 70, 0.78)',
+    backgroundColor: '#18283e',
   },
   fabHC: { backgroundColor: '#000000' },
   badge: {

@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  Animated,
   BackHandler,
   KeyboardAvoidingView,
   Modal,
@@ -34,6 +35,7 @@ import WorkoutSummary from '../components/WorkoutSummary';
 import { triggerHaptic } from '../input/haptics';
 import { speak } from '../input/speech';
 import { useA11y } from '../accessibility/A11yContext';
+import { useSwipe } from '../input/useSwipe';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassButton, GlassCard, GlassIconButton, Sheen } from '../components/ui/Glass';
@@ -175,7 +177,7 @@ function SetRow({
           {done && !hc && (
             <LinearGradient
               pointerEvents="none"
-              colors={['#2ea043', '#238636']}
+              colors={['#238636', '#238636']}
               style={[StyleSheet.absoluteFill, { borderRadius: 22 }]}
             />
           )}
@@ -205,15 +207,15 @@ const rowS = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 16,
   },
-  rowPressed: { backgroundColor: 'rgba(88, 166, 255, 0.08)' },
-  rowDone: { backgroundColor: 'rgba(46, 160, 67, 0.14)' },
+  rowPressed: { backgroundColor: '#1b2634' },
+  rowDone: { backgroundColor: '#192e27' },
   badge: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#23282f',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: '#2c3138',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
@@ -222,17 +224,17 @@ const rowS = StyleSheet.create({
   prevText: {
     flex: 1,
     color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
   },
   valueBox: {
     width: 60,
     height: 38,
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#23282f',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.18)',
+    borderColor: '#2c3138',
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: 3,
@@ -251,20 +253,20 @@ const rowS = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 4,
   },
-  delBtnPressed: { backgroundColor: 'rgba(248,81,73,0.14)' },
+  delBtnPressed: { backgroundColor: '#362327' },
   checkBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.14)',
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    borderColor: '#353a41',
+    backgroundColor: '#23282f',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 6,
     overflow: 'hidden',
   },
-  checkBtnDone: { backgroundColor: '#238636', borderColor: 'rgba(63, 185, 80, 0.8)' },
+  checkBtnDone: { backgroundColor: '#238636', borderColor: '#379947' },
   checkPressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
 });
 
@@ -390,10 +392,10 @@ function ExerciseCard({
 
 const exS = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(1, 4, 9, 0.30)',
+    backgroundColor: '#0d1117',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.07)',
+    borderColor: '#252a31',
     marginTop: 10,
     paddingTop: 12,
     paddingBottom: 6,
@@ -416,8 +418,9 @@ const exS = StyleSheet.create({
   },
   prescription: {
     color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     paddingHorizontal: 29,
     paddingBottom: 10,
   },
@@ -433,9 +436,9 @@ const exS = StyleSheet.create({
     paddingHorizontal: 16,
     minHeight: 40,
     borderRadius: 999,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1e2c3d',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.30)',
+    borderColor: '#2a4564',
   },
   addBtnPressed: { opacity: 0.6 },
   addText: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
@@ -537,23 +540,23 @@ const mgS = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 56,
   },
-  headerPressed: { backgroundColor: 'rgba(240, 246, 252, 0.04)' },
+  headerPressed: { backgroundColor: '#1f242b' },
   chevron: {
     width: 30,
     height: 30,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1e2c3d',
   },
   title: { flex: 1, color: '#f0f6fc', fontSize: 17, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: -0.2 },
   badge: {
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#23282f',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: '#2c3138',
   },
   badgeText: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_700Bold' },
   // (mgHC below holds the high contrast overrides)
@@ -746,11 +749,10 @@ const modalS = StyleSheet.create({
   card: {
     marginHorizontal: 8,
     marginBottom: 8,
-    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    backgroundColor: '#10171f',
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.20)',
+    borderColor: '#2c3138',
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 18,
@@ -762,7 +764,7 @@ const modalS = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: 'rgba(240, 246, 252, 0.25)',
+    backgroundColor: '#4c5258',
     marginBottom: 4,
   },
   titleIcon: {
@@ -771,7 +773,7 @@ const modalS = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#1f2e41',
   },
   titleRow: {
     flexDirection: 'row',
@@ -785,12 +787,12 @@ const modalS = StyleSheet.create({
     fontFamily: 'Montserrat_800ExtraBold',
   },
   setChip: {
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1e2c3d',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.35)',
+    borderColor: '#2d4c6f',
   },
   setChipText: {
     color: '#58a6ff',
@@ -809,9 +811,9 @@ const modalS = StyleSheet.create({
   },
   hint: {
     color: '#8b949e',
-    fontSize: 11,
-    fontFamily: 'Montserrat_400Regular',
-    lineHeight: 16,
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 17,
     textAlign: 'center',
   },
   actions: {
@@ -1067,7 +1069,7 @@ const ermS = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: '#dae3ee', fontSize: 17, fontFamily: 'Montserrat_700Bold' },
   closeBtn: { padding: 4 },
-  subtitle: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  subtitle: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   scrollContent: { paddingVertical: 8, gap: 14 },
   mgCard: {
     backgroundColor: '#0d1117',
@@ -1092,9 +1094,9 @@ const ermS = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#21262d',
   },
-  exInfo: { flex: 1, gap: 2 },
+  exInfo: { flex: 1, gap: 4 },
   exName: { color: '#c9d1d9', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  exPrescription: { color: '#6e7681', fontSize: 11, fontFamily: 'Montserrat_400Regular' },
+  exPrescription: { color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
   addExBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
   addExText: { color: '#58a6ff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   addMgBtn: {
@@ -1102,9 +1104,9 @@ const ermS = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(35, 134, 54, 0.12)',
+    backgroundColor: '#182824',
     borderWidth: 1,
-    borderColor: 'rgba(35, 134, 54, 0.3)',
+    borderColor: '#1a3b28',
     borderRadius: 10,
     paddingVertical: 12,
     marginTop: 4,
@@ -1126,7 +1128,7 @@ const ermS = StyleSheet.create({
     borderRadius: 7,
     color: '#c9d1d9',
     fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
@@ -1136,8 +1138,8 @@ const ermS = StyleSheet.create({
     borderColor: '#30363d',
     borderRadius: 7,
     color: '#c9d1d9',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
@@ -1473,6 +1475,31 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     ]);
   };
 
+  // Opting out mid-workout: ends the session with no summary. Ticked sets were saved as they were
+  // ticked (that is what keeps them safe offline), so they stay; the alert says so.
+  // `leave` (swipe back) also closes the screen afterwards; the Cancel button stays on it.
+  const confirmCancelWorkout = (leave = false) => {
+    Alert.alert(
+      leave ? 'Quit workout?' : 'Cancel workout?',
+      'The workout ends without a summary. Sets you already ticked stay saved.',
+      [
+        { text: 'Keep going', style: 'cancel' },
+        {
+          text: leave ? 'Quit' : 'Cancel workout',
+          style: 'destructive',
+          onPress: () => {
+            setRest(null);
+            setSession(null);
+            setDoneSets({});
+            setPrCount(0);
+            AccessibilityInfo.announceForAccessibility('Workout cancelled.');
+            if (leave) handleDone();
+          },
+        },
+      ],
+    );
+  };
+
   const handleRestAdjust = (deltaSec: number) => {
     const now = Date.now();
     setRest((r) => r && { endAt: Math.max(now + 1000, r.endAt + deltaSec * 1000), total: Math.max(1, r.total + deltaSec) });
@@ -1567,7 +1594,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     handleDone();
   };
 
-  // Android back behaves like the Done button, so unsaved sets are never lost.
+  // Android back behaves like the back arrow, so unsaved sets are never lost.
   // Re-subscribes every render so the handler always sees the current state.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -1577,13 +1604,29 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     return () => sub.remove();
   });
 
+  // Swipe left-to-right to go back. Before a workout starts it just leaves (saving like the back
+  // arrow); during one it asks first, like the Cancel button.
+  const backSwipe = useSwipe({
+    onSwipeRight: () => {
+      if (isSavingWorkout || isSavingSet) return;
+      if (session) confirmCancelWorkout(true);
+      else handleDone();
+    },
+    enabled: !summary,
+    reduceMotion: prefs.reduceMotion,
+    slideIn: false,
+  });
+
   const doneCount = Object.keys(doneSets).length;
   const exerciseTotal = workoutDay.muscleGroups.reduce((n, mg) => n + mg.exercises.length, 0);
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <View style={[s.root, hc && sHC.root]}>
+    <Animated.View
+      style={[s.root, hc && sHC.root, { transform: [{ translateX: backSwipe.offset }] }]}
+      {...backSwipe.panHandlers}
+    >
       {/* Header */}
       <View style={[s.header, hc && sHC.header]}>
         <GlassIconButton
@@ -1610,15 +1653,18 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
             />
           )}
 
-          {/* Done — saves any unsaved local sets before exiting */}
-          <GlassButton
-            label="Done"
-            icon="check"
-            variant="primary"
-            size="sm"
-            onPress={requestExit}
-            disabled={isSavingWorkout || isSavingSet}
-          />
+          {/* Cancel: only during a workout, ends it without the summary */}
+          {session && (
+            <GlassButton
+              label="Cancel"
+              icon="close"
+              variant="danger"
+              size="sm"
+              onPress={() => confirmCancelWorkout()}
+              disabled={isSavingWorkout || isSavingSet}
+              accessibilityLabel="Cancel workout"
+            />
+          )}
         </View>
       </View>
 
@@ -1673,7 +1719,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
         {!hc && (
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(11, 20, 28, 0)', 'rgba(11, 20, 28, 0.92)']}
+            colors={['#0b141c', '#0b141c']}
             locations={[0, 0.45]}
             style={StyleSheet.absoluteFill}
           />
@@ -1744,7 +1790,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
           </GlassCard>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -1786,9 +1832,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(88, 166, 255, 0.1)',
+    backgroundColor: '#1d2938',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.25)',
+    borderColor: '#263e59',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 7,
@@ -1844,7 +1890,7 @@ const s = StyleSheet.create({
   noteTextPlain: {
     color: '#8b949e',
     fontSize: 14,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
     lineHeight: 20,
   },
 
@@ -1860,7 +1906,7 @@ const s = StyleSheet.create({
   },
   noteIconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   noteLabel: { color: '#d29922', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 1 },
-  noteText: { color: '#c9b46a', fontSize: 13, fontFamily: 'Montserrat_400Regular', lineHeight: 19 },
+  noteText: { color: '#c9b46a', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
 
   hintRow: {
     flexDirection: 'row',
@@ -1872,11 +1918,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: 'rgba(240, 246, 252, 0.05)',
+    backgroundColor: '#21262d',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.08)',
+    borderColor: '#272d33',
   },
-  hintText: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular', flexShrink: 1 },
+  hintText: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', flexShrink: 1 },
 
   bottomBar: {
     position: 'absolute',
@@ -1888,14 +1934,14 @@ const s = StyleSheet.create({
     paddingBottom: 14,
   },
   finishBtn: {
-    backgroundColor: 'rgba(46, 160, 67, 0.16)',
-    borderColor: 'rgba(63, 185, 80, 0.6)',
+    backgroundColor: '#1a3027',
+    borderColor: '#2f7a3e',
   },
   bigBtnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
 
   savingOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(11, 20, 28, 0.75)',
+    backgroundColor: '#0b141c',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,

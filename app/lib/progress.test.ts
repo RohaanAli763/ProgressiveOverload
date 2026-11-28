@@ -5,6 +5,7 @@ import {
   detectPR,
   e1rm,
   exerciseOverviews,
+  sortOverviews,
   shortDate,
   trendSummary,
   weekStats,
@@ -127,5 +128,31 @@ describe('shortDate', () => {
   it('formats a local date string', () => {
     expect(shortDate('2026-11-03')).toBe('Nov 3');
     expect(shortDate('2027-01-21')).toBe('Jan 21');
+  });
+});
+
+describe('sortOverviews', () => {
+  const rows = exerciseOverviews([
+    log('a', 80, 8, at(2026, 11, 1), 'Bench Press'),
+    log('a', 90, 8, at(2026, 11, 8), 'Bench Press'),
+    log('b', 140, 5, at(2026, 11, 2), 'Deadlift'),
+    log('b', 135, 5, at(2026, 11, 9), 'Deadlift'),
+    log('c', 20, 12, at(2026, 11, 10), 'Incline Press'),
+  ]);
+  it('records the improvement per exercise', () => {
+    expect(rows.map((r) => [r.name, r.improvement])).toEqual([
+      ['Incline Press', 0],
+      ['Deadlift', -5],
+      ['Bench Press', 10],
+    ]);
+  });
+  it('sorts by recent, best and most improved', () => {
+    expect(sortOverviews(rows, '', 'recent').map((r) => r.name)).toEqual(['Incline Press', 'Deadlift', 'Bench Press']);
+    expect(sortOverviews(rows, '', 'best').map((r) => r.name)).toEqual(['Deadlift', 'Bench Press', 'Incline Press']);
+    expect(sortOverviews(rows, '', 'improved').map((r) => r.name)).toEqual(['Bench Press', 'Incline Press', 'Deadlift']);
+  });
+  it('filters by name, ignoring case and spaces around', () => {
+    expect(sortOverviews(rows, '  press ', 'recent').map((r) => r.name)).toEqual(['Incline Press', 'Bench Press']);
+    expect(sortOverviews(rows, 'row', 'recent')).toEqual([]);
   });
 });

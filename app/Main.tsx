@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   AppState,
   BackHandler,
   Image,
@@ -40,11 +41,14 @@ import Account from './screens/Account';
 import TabBar from './components/TabBar';
 import SyncButton from './components/SyncButton';
 import SyncSheet from './components/SyncSheet';
-import { AppBackground, BlurTargetContext, GlassButton, GlassIconButton } from './components/ui/Glass';
+import { AppBackground, BlurTargetContext, GlassIconButton } from './components/ui/Glass';
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from './theme/glass';
 import type { WorkoutDay } from './screens/Home';
+import { useSwipe } from './input/useSwipe';
+import { tabAfterSwipe } from './lib/swipe';
 
 type TabKey = 'home' | 'history' | 'account';
+const TAB_ORDER: readonly TabKey[] = ['home', 'history', 'account']; // same order as the tab bar
 type ScreenKey = 'workouts' | 'addWorkout';
 
 interface MainProps {
@@ -155,6 +159,13 @@ export default function Main({ session }: MainProps) {
     if (activeTab === 'history') return 'History';
     return 'Account';
   }, [activeTab]);
+
+  // Swipe sideways on the tab content to move between Workouts, History and Account.
+  const tabSwipe = useSwipe({
+    onSwipeLeft: activeTab !== 'account' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
+    onSwipeRight: activeTab !== 'home' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
+    reduceMotion: prefs.reduceMotion,
+  });
 
   if (!fontsLoaded) {
     return null;
@@ -300,15 +311,6 @@ export default function Main({ session }: MainProps) {
               </View>
 
               <View style={styles.headerActions}>
-                <GlassButton
-                  label="New"
-                  icon="add"
-                  variant="primary"
-                  size="sm"
-                  onPress={openAddScreen}
-                  accessibilityLabel="Add workout"
-                  accessibilityHint="Create a new workout routine"
-                />
                 <GlassIconButton
                   icon="person"
                   onPress={() => setActiveTab('account')}
@@ -327,7 +329,10 @@ export default function Main({ session }: MainProps) {
               <SyncPill onPress={() => setShowSyncSheet(true)} />
             </View>
 
-            <View style={styles.content}>
+            <Animated.View
+              style={[styles.content, { transform: [{ translateX: tabSwipe.offset }] }]}
+              {...tabSwipe.panHandlers}
+            >
               {activeTab === 'home' ? (
                 <Home
                   workoutDays={workoutDays}
@@ -340,7 +345,7 @@ export default function Main({ session }: MainProps) {
               ) : (
                 <Account session={session} />
               )}
-            </View>
+            </Animated.View>
           </View>
         </BlurTargetView>
 
@@ -389,10 +394,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#1f2e41',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.35)',
-    borderTopColor: 'rgba(160, 205, 255, 0.55)',
+    borderColor: '#2d4c6f',
   },
   brandLogo: { width: 26, height: 26 },
   appLabel: {

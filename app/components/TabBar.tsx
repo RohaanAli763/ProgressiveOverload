@@ -1,6 +1,6 @@
 import React from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useA11y } from '../accessibility/A11yContext';
 import { GlassCard } from './ui/Glass';
 import { colors, fonts, glass, radii, TAB_BAR_HEIGHT } from '../theme/glass';
@@ -49,7 +49,6 @@ export default function TabBar({ activeTab, setActiveTab }: { activeTab: string;
           </Pressable>
         );
       })}
-      <View pointerEvents="none" style={styles.edge} />
     </GlassCard>
   );
 }
@@ -61,7 +60,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 6,
     gap: 4,
-    backgroundColor: 'rgba(15, 23, 32, 0.72)',
+    backgroundColor: '#0e161f',
   },
   tab: {
     flex: 1,
@@ -75,8 +74,7 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: glass.accentFill,
-    borderColor: 'rgba(88, 166, 255, 0.30)',
-    borderTopColor: 'rgba(160, 205, 255, 0.45)',
+    borderColor: '#2a4564',
   },
   label: {
     color: colors.muted,
@@ -85,14 +83,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   labelActive: { color: colors.accent, fontFamily: fonts.extraBold },
-  edge: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    top: 0,
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
   pressed: { opacity: 0.75 },
 });
 

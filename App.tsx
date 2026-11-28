@@ -10,6 +10,7 @@ import {
   Montserrat_800ExtraBold,
   Montserrat_900Black,
 } from '@expo-google-fonts/montserrat';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import Main from './app/Main';
 import Auth from './app/screens/Auth';
 import SplashIntro from './app/components/SplashIntro';
@@ -29,6 +30,9 @@ function Root() {
     Montserrat_700Bold,
     Montserrat_800ExtraBold,
     Montserrat_900Black,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
   });
   const { prefs } = useA11y();
 

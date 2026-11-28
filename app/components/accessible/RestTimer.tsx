@@ -54,7 +54,7 @@ export default function RestTimer({
       <View style={[styles.bar, styles.barDone]}>
         <LinearGradient
           pointerEvents="none"
-          colors={['#2ea043', '#238636']}
+          colors={['#238636', '#238636']}
           style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
         />
         <MaterialIcons name="notifications-active" size={22} color="#fff" />
@@ -138,17 +138,16 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     minHeight: MIN_TOUCH_TARGET + 24,
     borderRadius: 24,
-    backgroundColor: 'rgba(17, 24, 32, 0.94)',
+    backgroundColor: '#111820',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.20)',
+    borderColor: '#2c3138',
     overflow: 'hidden',
     marginBottom: 10,
   },
   barReversed: { flexDirection: 'row-reverse' },
   barDone: {
     backgroundColor: '#238636',
-    borderColor: 'rgba(63, 185, 80, 0.8)',
+    borderColor: '#379947',
     justifyContent: 'center',
     paddingHorizontal: 18,
     paddingBottom: 10,
@@ -160,7 +159,7 @@ const styles = StyleSheet.create({
     bottom: 6,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(240, 246, 252, 0.08)',
+    backgroundColor: '#272d33',
     overflow: 'hidden',
   },
   progress: {
@@ -173,8 +172,8 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH_TARGET,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.12)',
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    borderColor: '#30353c',
+    backgroundColor: '#23282f',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -186,9 +185,9 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH_TARGET,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#1f2e41',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.35)',
+    borderColor: '#2d4c6f',
     alignItems: 'center',
     justifyContent: 'center',
   },

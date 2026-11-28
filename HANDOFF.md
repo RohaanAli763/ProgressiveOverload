@@ -19,6 +19,14 @@ Read CLAUDE.md first, then `plan.md` (the roadmap; each phase has a **Status** p
 - **Splash screen:** native splash (`assets/splash-logo.png`, generated from `iconapp.png`) held until fonts and session are ready, then the animated `SplashIntro`. Fonts now load in `App.tsx` (Auth gets them too).
 - **New "liquid glass" UI** on every screen (Phase 8 in plan.md). Same palette; tokens in `app/theme/glass.ts`, components in `app/components/ui/`.
 
+## Follow-up (same day, after the user tried the iOS dev build)
+- User disliked the colors: everything is now **solid** (no glows, translucency, blur, sheens or gradients). Every `rgba` fill/border was replaced by the solid color it looked like; panels use the original palette (`#161b22` cards, `#30363d` borders). Dimming scrims behind sheets and the number-wheel fade masks are still translucent.
+- Removed the "+ New" header button (the Home list still has the "create" card and the empty-state button).
+- In a workout, the header "Done" button is gone; a red **Cancel** shows only while a workout is running and ends it without a summary (ticked sets stay saved). The back arrow / Android back still exits.
+- **Swipes** (`input/useSwipe.ts`, PanResponder so no rebuild; rules in `lib/swipe.ts`, tested): swipe sideways on tab content to move Workouts ↔ History ↔ Account. In a workout screen, swipe left-to-right goes back; during a running workout it asks "Quit workout?" first (ends it like Cancel, then leaves). Not verified on a device: check it doesn't fight the History heatmap scroll or vertical scrolling.
+- **Typography:** Inter (already in package.json, now loaded in App.tsx) replaces Montserrat Regular for all descriptive text; Montserrat stays for headings/titles/buttons. Regular text got explicit line heights and a 12px minimum (descriptions 13px), title/detail gaps went from 2px to 4px, and Account rows got more padding. `typography` presets in `theme/glass.ts`.
+- History now has an **Activity | Progress** switch (opens on Activity). Activity: 4 stat tiles (total commits, active days, this week, week streak), Commit History, Recent Activity. Progress (`ProgressOverview`): every exercise with search (from 6 exercises), sort Recent / Heaviest / Most improved (`sortOverviews` in `lib/progress.ts`, tested), rows open the chart.
+
 ## Decisions made without the user (they asked not to be asked)
 - Sign out with unsynced changes **warns** rather than blocks. Nothing is lost: storage is per user and resumes on the next sign-in.
 - Predicted commits are shown with a "Waiting to sync" chip (amber hollow dot), not a lighter green.

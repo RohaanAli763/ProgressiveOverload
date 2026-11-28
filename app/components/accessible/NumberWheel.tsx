@@ -212,8 +212,8 @@ const styles = StyleSheet.create({
     height: ITEM_H * VISIBLE,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    backgroundColor: 'rgba(9, 14, 20, 0.95)',
+    borderColor: '#2c3138',
+    backgroundColor: '#090e14',
     overflow: 'hidden',
   },
   band: {
@@ -223,10 +223,9 @@ const styles = StyleSheet.create({
     top: PAD,
     height: ITEM_H,
     borderRadius: 16,
-    backgroundColor: 'rgba(88, 166, 255, 0.16)',
+    backgroundColor: '#213145',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.45)',
-    borderTopColor: 'rgba(160, 205, 255, 0.65)',
+    borderColor: '#345a85',
   },
   fade: { position: 'absolute', left: 0, right: 0, height: PAD * 0.9 },
   content: { paddingVertical: PAD },
@@ -259,7 +258,7 @@ const styles = StyleSheet.create({
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
   wheel: { backgroundColor: '#000000', borderColor: '#d0d7de' },
-  band: { borderColor: '#79c0ff', backgroundColor: 'rgba(121, 192, 255, 0.18)' },
+  band: { borderColor: '#79c0ff', backgroundColor: '#28394a' },
   muted: { color: '#d0d7de' },
   selected: { color: '#ffffff' },
 });

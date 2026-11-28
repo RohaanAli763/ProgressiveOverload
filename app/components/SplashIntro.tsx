@@ -81,10 +81,9 @@ const styles = StyleSheet.create({
     width: 136,
     height: 136,
     borderRadius: 44,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1e2c3d',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.32)',
-    borderTopColor: 'rgba(160, 205, 255, 0.6)',
+    borderColor: '#2b4769',
   },
   logo: { width: LOGO, height: LOGO },
   name: {

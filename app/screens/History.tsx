@@ -10,14 +10,14 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { getImprovements, getSetLogs } from '../services/offlineSync';
 import ProgressOverview from '../components/ProgressOverview';
-import type { SetLog } from '../lib/progress';
+import { weekStats, type SetLog } from '../lib/progress';
 import { buildCommitMap, getContributionColor, toLocalDateStr } from '../lib/commits';
 import { formatAgo } from '../lib/time';
 import { GlassCard, GlassChip } from '../components/ui/Glass';
-import { TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
+import { colors, fonts, glass, radii, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
 // Empty days are see-through glass instead of a solid square.
-const cellColor = (count: number) => (count === 0 ? 'rgba(240, 246, 252, 0.05)' : getContributionColor(count));
+const cellColor = (count: number) => (count === 0 ? '#21262d' : getContributionColor(count));
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -298,22 +298,22 @@ const mg = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.10)',
+    backgroundColor: '#1d2938',
   },
-  navBtnPressed: { backgroundColor: 'rgba(88,166,255,0.12)' },
+  navBtnPressed: { backgroundColor: '#1e2c3d' },
   navBtnDisabled: { opacity: 0.35 },
   monthNameWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   monthName: { color: '#f0f6fc', fontSize: 16, fontFamily: 'Montserrat_800ExtraBold' },
   currentDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#39d353' },
   statsStrip: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 0, backgroundColor: 'rgba(240, 246, 252, 0.04)', borderRadius: 16, borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.08)', paddingVertical: 10, marginBottom: 14,
+    gap: 0, backgroundColor: '#1f242b', borderRadius: 16, borderWidth: 1,
+    borderColor: '#272d33', paddingVertical: 10, marginBottom: 14,
   },
   statItem: { flex: 1, alignItems: 'center', gap: 1 },
   statVal: { color: '#dae3ee', fontSize: 14, fontFamily: 'Montserrat_900Black' },
   statLbl: { color: '#8b949e', fontSize: 8, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
-  statDivider: { width: 1, height: 22, backgroundColor: 'rgba(240, 246, 252, 0.10)' },
+  statDivider: { width: 1, height: 22, backgroundColor: '#2c3138' },
   dayHeaders: { flexDirection: 'row', marginBottom: 4 },
   dayHeaderText: {
     flex: 1, textAlign: 'center', color: '#8b949e',
@@ -324,7 +324,7 @@ const mg = StyleSheet.create({
   dayCell: {
     flex: 1, height: 42, margin: 2, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center', gap: 1,
-    borderWidth: 1, borderColor: 'rgba(240, 246, 252, 0.06)',
+    borderWidth: 1, borderColor: '#23282f',
   },
   todayCell: { borderColor: '#58a6ff', borderWidth: 1.5 },
   dayNum: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
@@ -340,6 +340,8 @@ export default function History() {
   const [history, setHistory] = useState<SetLog[]>([]);
   const [commitMap, setCommitMap] = useState<Record<string, number>>({});
   const [viewMode, setViewMode] = useState<ViewMode>('month');
+  // Activity (commits, calendar, feed) is what History opens on; Progress is the per-exercise list.
+  const [section, setSection] = useState<'activity' | 'progress'>('activity');
 
   // Month view navigation state
   const today = new Date();
@@ -403,6 +405,13 @@ export default function History() {
   // Overall stats
   const totalImprovements = logs.length;
   const activeDays = Object.keys(commitMap).length;
+  const week = weekStats(history.map((l) => toLocalDateStr(new Date(l.loggedAt))), today);
+  const stats = [
+    { key: 'commits', icon: 'commit', color: '#3fb950', value: totalImprovements, label: 'TOTAL COMMITS', a11y: `${totalImprovements} total commits` },
+    { key: 'days', icon: 'event-available', color: '#58a6ff', value: activeDays, label: 'ACTIVE DAYS', a11y: `${activeDays} active days` },
+    { key: 'week', icon: 'date-range', color: '#58a6ff', value: week.daysThisWeek, label: 'THIS WEEK', a11y: `${week.daysThisWeek} workout days this week` },
+    { key: 'streak', icon: 'local-fire-department', color: '#d29922', value: week.streakWeeks, label: 'WEEK STREAK', a11y: `${week.streakWeeks} week streak` },
+  ] as const;
 
   if (loading) {
     return (
@@ -414,7 +423,7 @@ export default function History() {
   }
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.container}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.container} keyboardShouldPersistTaps="handled">
 
       {/* Offline: say what is shown (the phone's copy, and how old it is) */}
       {cachedAt !== null && (
@@ -426,120 +435,139 @@ export default function History() {
         </GlassCard>
       )}
 
-      {/* ── Overall Stats ── */}
-      <View style={s.statsRow}>
-        <GlassCard radius={20} style={s.statsCard} accessible accessibilityLabel={`${totalImprovements} total commits`}>
-          <MaterialIcons name="commit" size={18} color="#3fb950" />
-          <Text style={s.statsVal}>{totalImprovements}</Text>
-          <Text style={s.statsLabel}>TOTAL COMMITS</Text>
-        </GlassCard>
-        <GlassCard radius={20} style={s.statsCard} accessible accessibilityLabel={`${activeDays} active days`}>
-          <MaterialIcons name="event-available" size={18} color="#58a6ff" />
-          <Text style={s.statsVal}>{activeDays}</Text>
-          <Text style={s.statsLabel}>ACTIVE DAYS</Text>
-        </GlassCard>
+      {/* ── Activity | Progress switch ── */}
+      <View style={s.segment} accessibilityRole="tablist">
+        {(['activity', 'progress'] as const).map((key) => {
+          const on = section === key;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setSection(key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [s.segmentBtn, on && s.segmentBtnOn, pressed && s.switchLinkPressed]}
+            >
+              <MaterialIcons name={key === 'activity' ? 'commit' : 'show-chart'} size={18} color={on ? colors.accent : colors.muted} />
+              <Text style={[s.segmentText, on && s.segmentTextOn]}>{key === 'activity' ? 'Activity' : 'Progress'}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      {/* ── Progress (set_logs): streak + per-exercise charts ── */}
-      <ProgressOverview logs={history} />
-
-      {/* ── Contribution Card ── */}
-      <GlassCard style={s.card}>
-        {/* Card heading + switch link */}
-        <View style={s.cardHeadingRow}>
-          <Text style={s.cardTitle}>Commit History</Text>
-          <Pressable
-            onPress={() => setViewMode(viewMode === 'year' ? 'month' : 'year')}
-            accessibilityRole="button"
-            hitSlop={6}
-            accessibilityLabel={viewMode === 'year' ? 'Switch to monthly view' : 'Switch to yearly view'}
-            style={({ pressed }) => [s.switchLink, pressed && s.switchLinkPressed]}
-          >
-            <Text style={s.switchLinkText}>
-              {viewMode === 'year' ? 'Month' : 'Year'}
-            </Text>
-            <MaterialIcons
-              name={viewMode === 'year' ? 'calendar-today' : 'date-range'}
-              size={14}
-              color="#58a6ff"
-            />
-          </Pressable>
-        </View>
-        <Text style={s.cardSubtitle}>
-          {viewMode === 'year'
-            ? 'Your exercise improvements over the past 12 months'
-            : 'Daily activity for the selected month'}
-        </Text>
-
-        {viewMode === 'year' ? (
-          <YearGrid commitMap={commitMap} scrollViewRef={scrollViewRef} />
-        ) : (
-          <MonthGrid
-            commitMap={commitMap}
-            viewYear={viewYear}
-            viewMonth={viewMonth}
-            onPrev={goToPrevMonth}
-            onNext={goToNextMonth}
-          />
-        )}
-
-        {/* Legend */}
-        <View style={s.legendRow}>
-          <Text style={s.legendText}>Less</Text>
-          {[0, 1, 2, 3, 4].map((n) => (
-            <View key={n} style={[s.legendCell, { backgroundColor: cellColor(n) }]} />
+      {section === 'progress' ? (
+        <ProgressOverview logs={history} />
+      ) : (
+        <>
+        {/* ── Overall Stats ── */}
+        <View style={s.statsGrid}>
+          {stats.map((st) => (
+            <GlassCard key={st.key} radius={20} style={s.statsCard} accessible accessibilityLabel={st.a11y}>
+              <MaterialIcons name={st.icon} size={18} color={st.color} />
+              <Text style={s.statsVal}>{st.value}</Text>
+              <Text style={s.statsLabel}>{st.label}</Text>
+            </GlassCard>
           ))}
-          <Text style={s.legendText}>More</Text>
         </View>
-      </GlassCard>
 
-      {/* ── Activity Feed ── */}
-      <GlassCard style={s.feedCard}>
-        <Text style={s.feedTitle}>Recent Activity</Text>
-        <Text style={s.feedSub}>Last 7 active days</Text>
-
-        {totalImprovements === 0 ? (
-          <View style={s.emptyFeed}>
-            <MaterialIcons name="history" size={24} color="#8b949e" />
-            <Text style={s.emptyText}>No commits recorded yet.</Text>
-            <Text style={s.emptySubtext}>Your set activity logs will show up here.</Text>
+        {/* ── Contribution Card ── */}
+        <GlassCard style={s.card}>
+          {/* Card heading + switch link */}
+          <View style={s.cardHeadingRow}>
+            <Text style={s.cardTitle}>Commit History</Text>
+            <Pressable
+              onPress={() => setViewMode(viewMode === 'year' ? 'month' : 'year')}
+              accessibilityRole="button"
+              hitSlop={6}
+              accessibilityLabel={viewMode === 'year' ? 'Switch to monthly view' : 'Switch to yearly view'}
+              style={({ pressed }) => [s.switchLink, pressed && s.switchLinkPressed]}
+            >
+              <Text style={s.switchLinkText}>
+                {viewMode === 'year' ? 'Month' : 'Year'}
+              </Text>
+              <MaterialIcons
+                name={viewMode === 'year' ? 'calendar-today' : 'date-range'}
+                size={14}
+                color="#58a6ff"
+              />
+            </Pressable>
           </View>
-        ) : (
-          Object.keys(groupedLogs).slice(0, 7).map((dateHeader) => (
-            <View key={dateHeader} style={s.dateGroup}>
-              <Text style={s.groupHeader}>{dateHeader}</Text>
-              <View style={s.groupBody}>
-                {groupedLogs[dateHeader].map((log) => {
-                  const logTime = new Date(log.logged_at).toLocaleTimeString(undefined, {
-                    hour: '2-digit', minute: '2-digit',
-                  });
-                  return (
-                    <View key={log.id} style={s.feedItem}>
-                      <View style={s.timelineCol}>
-                        <View style={[s.timelineDot, log.pending && s.timelineDotPending]} />
-                        <View style={s.timelineLine} />
-                      </View>
-                      <View style={s.feedInfo}>
-                        <Text style={s.exerciseName} numberOfLines={1}>
-                          {log.exercises?.name ?? 'Deleted Exercise'}
-                        </Text>
-                        {log.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
-                        <Text style={s.setDetails}>
-                          {log.weight !== null ? `${log.weight} kg` : ''}
-                          {log.weight !== null && log.reps !== null ? ' × ' : ''}
-                          {log.reps !== null ? `${log.reps} reps` : ''}
-                          {log.weight === null && log.reps === null ? 'empty set' : ''}
-                        </Text>
-                      </View>
-                      <Text style={s.timeText}>{logTime}</Text>
-                    </View>
-                  );
-                })}
-              </View>
+          <Text style={s.cardSubtitle}>
+            {viewMode === 'year'
+              ? 'Your exercise improvements over the past 12 months'
+              : 'Daily activity for the selected month'}
+          </Text>
+
+          {viewMode === 'year' ? (
+            <YearGrid commitMap={commitMap} scrollViewRef={scrollViewRef} />
+          ) : (
+            <MonthGrid
+              commitMap={commitMap}
+              viewYear={viewYear}
+              viewMonth={viewMonth}
+              onPrev={goToPrevMonth}
+              onNext={goToNextMonth}
+            />
+          )}
+
+          {/* Legend */}
+          <View style={s.legendRow}>
+            <Text style={s.legendText}>Less</Text>
+            {[0, 1, 2, 3, 4].map((n) => (
+              <View key={n} style={[s.legendCell, { backgroundColor: cellColor(n) }]} />
+            ))}
+            <Text style={s.legendText}>More</Text>
+          </View>
+        </GlassCard>
+
+        {/* ── Activity Feed ── */}
+        <GlassCard style={s.feedCard}>
+          <Text style={s.feedTitle}>Recent Activity</Text>
+          <Text style={s.feedSub}>Last 7 active days</Text>
+
+          {totalImprovements === 0 ? (
+            <View style={s.emptyFeed}>
+              <MaterialIcons name="history" size={24} color="#8b949e" />
+              <Text style={s.emptyText}>No commits recorded yet.</Text>
+              <Text style={s.emptySubtext}>Your set activity logs will show up here.</Text>
             </View>
-          ))
-        )}
-      </GlassCard>
+          ) : (
+            Object.keys(groupedLogs).slice(0, 7).map((dateHeader) => (
+              <View key={dateHeader} style={s.dateGroup}>
+                <Text style={s.groupHeader}>{dateHeader}</Text>
+                <View style={s.groupBody}>
+                  {groupedLogs[dateHeader].map((log) => {
+                    const logTime = new Date(log.logged_at).toLocaleTimeString(undefined, {
+                      hour: '2-digit', minute: '2-digit',
+                    });
+                    return (
+                      <View key={log.id} style={s.feedItem}>
+                        <View style={s.timelineCol}>
+                          <View style={[s.timelineDot, log.pending && s.timelineDotPending]} />
+                          <View style={s.timelineLine} />
+                        </View>
+                        <View style={s.feedInfo}>
+                          <Text style={s.exerciseName} numberOfLines={1}>
+                            {log.exercises?.name ?? 'Deleted Exercise'}
+                          </Text>
+                          {log.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
+                          <Text style={s.setDetails}>
+                            {log.weight !== null ? `${log.weight} kg` : ''}
+                            {log.weight !== null && log.reps !== null ? ' × ' : ''}
+                            {log.reps !== null ? `${log.reps} reps` : ''}
+                            {log.weight === null && log.reps === null ? 'empty set' : ''}
+                          </Text>
+                        </View>
+                        <Text style={s.timeText}>{logTime}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))
+          )}
+        </GlassCard>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -551,11 +579,34 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   offlineCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
   offlineText: { flex: 1, color: '#e6c56b', fontSize: 13, lineHeight: 18, fontFamily: 'Montserrat_700Bold' },
-  loadingText: { color: '#8b949e', fontSize: 13, fontFamily: 'Montserrat_400Regular' },
+  loadingText: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 
-  statsRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  segment: {
+    flexDirection: 'row',
+    gap: 4,
+    padding: 4,
+    borderRadius: radii.pill,
+    backgroundColor: '#0d1117',
+    borderWidth: 1,
+    borderColor: glass.border,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  segmentBtnOn: { backgroundColor: glass.accentFill, borderColor: glass.accentBorder },
+  segmentText: { color: colors.muted, fontSize: 14, fontFamily: fonts.bold },
+  segmentTextOn: { color: colors.accent, fontFamily: fonts.extraBold },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statsCard: {
-    flex: 1, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2,
+    flexBasis: '47%', flexGrow: 1, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2,
   },
   statsVal: { color: '#f0f6fc', fontSize: 24, fontFamily: 'Montserrat_900Black' },
   statsLabel: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.2 },
@@ -568,7 +619,7 @@ const s = StyleSheet.create({
   switchLink: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     minHeight: 36, paddingHorizontal: 12, borderRadius: 999,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)', borderWidth: 1, borderColor: 'rgba(88, 166, 255, 0.3)',
+    backgroundColor: '#1e2c3d', borderWidth: 1, borderColor: '#2a4564',
   },
   switchLinkPressed: { opacity: 0.6 },
   switchLinkText: {
@@ -583,8 +634,9 @@ const s = StyleSheet.create({
   },
   cardTitle: { color: '#f0f6fc', fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
   cardSubtitle: {
-    color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_400Regular',
-    marginTop: 2, marginBottom: 14,
+    color: '#8b949e', fontSize: 12,
+    lineHeight: 17, fontFamily: 'Inter_400Regular',
+    marginTop: 4, marginBottom: 14,
   },
 
   // Legend
@@ -597,15 +649,15 @@ const s = StyleSheet.create({
     padding: 16, minHeight: 200,
   },
   feedTitle: { color: '#f0f6fc', fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
-  feedSub: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_400Regular', marginBottom: 14, marginTop: 2 },
+  feedSub: { color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular', marginBottom: 14, marginTop: 4 },
   emptyFeed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 8 },
   emptyText: { color: '#dae3ee', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
-  emptySubtext: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  emptySubtext: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 
   dateGroup: { marginBottom: 16 },
   groupHeader: {
     color: '#58a6ff', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.6,
-    marginBottom: 10, backgroundColor: 'rgba(88, 166, 255, 0.10)',
+    marginBottom: 10, backgroundColor: '#1d2938',
     paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, alignSelf: 'flex-start', overflow: 'hidden',
   },
   groupBody: { paddingLeft: 4 },
@@ -616,11 +668,12 @@ const s = StyleSheet.create({
   },
   timelineDotPending: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#d29922' },
   pendingChip: { alignSelf: 'flex-start', marginTop: 4 },
-  timelineLine: { position: 'absolute', top: 14, bottom: -12, width: 1, backgroundColor: 'rgba(240, 246, 252, 0.10)' },
-  feedInfo: { flex: 1, paddingLeft: 10, paddingBottom: 10, gap: 2 },
+  timelineLine: { position: 'absolute', top: 14, bottom: -12, width: 1, backgroundColor: '#2c3138' },
+  feedInfo: { flex: 1, paddingLeft: 10, paddingBottom: 10, gap: 4 },
   exerciseName: { color: '#f0f6fc', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
-  setDetails: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  setDetails: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   timeText: {
-    color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_400Regular', textAlign: 'right', paddingLeft: 8,
+    color: '#8b949e', fontSize: 12,
+    lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'right', paddingLeft: 8,
   },
 });
