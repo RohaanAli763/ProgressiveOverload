@@ -1,8 +1,9 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
-  Keyboard,
+  BackHandler,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,7 +16,51 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { WorkoutDay, MuscleGroup, Exercise, ExerciseSet } from './Home';
-import { upsertSingleSet, deleteSingleSet } from '../services/workoutService';
+import { deleteSet, getIdMap, getQueue, getSetLogs, saveSet, subscribeIdChanges } from '../services/offlineSync';
+import { applyPending } from '../lib/offlineQueue';
+import SyncPill from '../components/accessible/SyncPill';
+import PrBanner, { type PrNotice } from '../components/PrBanner';
+import OverflowMenu from '../components/accessible/OverflowMenu';
+import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
+import ExerciseProgress from '../components/ExerciseProgress';
+import { setLabel } from '../lib/a11yLabels';
+import { applyToBest, bestsByExercise, detectPR, type Best, type SetLog } from '../lib/progress';
+import NumberWheel from '../components/accessible/NumberWheel';
+import VoiceButton from '../components/accessible/VoiceButton';
+import { VOICE_HELP, type VoiceCommand } from '../lib/voiceCommand';
+import RestTimer from '../components/accessible/RestTimer';
+import ElapsedClock from '../components/accessible/ElapsedClock';
+import WorkoutSummary from '../components/WorkoutSummary';
+import { triggerHaptic } from '../input/haptics';
+import { speak } from '../input/speech';
+import { useA11y } from '../accessibility/A11yContext';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { LinearGradient } from 'expo-linear-gradient';
+import { GlassButton, GlassCard, GlassIconButton, Sheen } from '../components/ui/Glass';
+import {
+  DEFAULT_REST_SEC,
+  doneKey,
+  MIN_REST_SEC,
+  summarizeSession,
+  type DoneSet,
+  type SessionSummary,
+} from '../lib/session';
+import {
+  buildValues,
+  DEFAULT_REPS,
+  DEFAULT_WEIGHT,
+  formatValue,
+  REPS_MAX,
+  REPS_MIN,
+  REPS_TYPED_MAX,
+  WEIGHT_MAX,
+  WEIGHT_MIN,
+  WEIGHT_TYPED_MAX,
+} from '../lib/wheel';
+
+const REPS_VALUES = buildValues(REPS_MIN, REPS_MAX, 1);
+const KEEP_AWAKE_TAG = 'gym-mode';
+const MAX_REST_SEC = 600;
 
 // ─── Local Types ──────────────────────────────────────────────────────────────
 
@@ -64,51 +109,89 @@ function fmt(val: number | null): string {
 function SetRow({
   displayNum,
   set,
+  active,
+  done,
   onPress,
   onDelete,
+  onToggleDone,
 }: {
   displayNum: number;
   set: LocalSet;
+  active: boolean; // a workout is running: show the done checkbox instead of delete
+  done: boolean;
   onPress: () => void;
   onDelete: () => void;
+  onToggleDone: () => void;
 }) {
+  const hc = useA11y().prefs.highContrast;
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [rowS.row, pressed && rowS.rowPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={setLabel(displayNum, set, done)}
+      accessibilityHint="Opens weight and reps"
+      style={({ pressed }) => [rowS.row, done && rowS.rowDone, pressed && rowS.rowPressed]}
     >
       {/* Set number badge */}
-      <View style={rowS.badge}>
-        <Text style={rowS.badgeText}>{displayNum}</Text>
+      <View style={[rowS.badge, hc && rowHC.badge]}>
+        <Text style={[rowS.badgeText, hc && rowHC.text]} maxFontSizeMultiplier={1.3}>{displayNum}</Text>
       </View>
 
       {/* Previous */}
-      <Text style={rowS.prevText} numberOfLines={1}>
+      <Text style={[rowS.prevText, hc && rowHC.muted]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {set.previous ?? '—'}
       </Text>
 
       {/* KG */}
-      <View style={rowS.valueBox}>
-        <Text style={[rowS.valueText, set.weight === null && rowS.emptyValue]}>
+      <View style={[rowS.valueBox, hc && rowHC.valueBox]}>
+        <Text
+          style={[rowS.valueText, hc && rowHC.text, set.weight === null && rowS.emptyValue]}
+          maxFontSizeMultiplier={1.3}
+        >
           {fmt(set.weight)}
         </Text>
       </View>
 
       {/* Reps */}
-      <View style={rowS.valueBox}>
-        <Text style={[rowS.valueText, set.reps === null && rowS.emptyValue]}>
+      <View style={[rowS.valueBox, hc && rowHC.valueBox]}>
+        <Text
+          style={[rowS.valueText, hc && rowHC.text, set.reps === null && rowS.emptyValue]}
+          maxFontSizeMultiplier={1.3}
+        >
           {fmt(set.reps)}
         </Text>
       </View>
 
-      {/* Delete */}
-      <Pressable
-        onPress={(e) => { e.stopPropagation(); onDelete(); }}
-        hitSlop={10}
-        style={({ pressed }) => [rowS.delBtn, pressed && rowS.delBtnPressed]}
-      >
-        <MaterialIcons name="close" size={14} color="#6e7681" />
-      </Pressable>
+      {active ? (
+        // Done: saves the set and starts the rest timer. Big target, delete is hidden mid-workout.
+        <Pressable
+          onPress={(e) => { e.stopPropagation(); onToggleDone(); }}
+          hitSlop={4}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: done }}
+          accessibilityLabel={`Set ${displayNum} done`}
+          style={({ pressed }) => [rowS.checkBtn, hc && rowHC.checkBtn, done && rowS.checkBtnDone, pressed && rowS.checkPressed]}
+        >
+          {done && !hc && (
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#2ea043', '#238636']}
+              style={[StyleSheet.absoluteFill, { borderRadius: 22 }]}
+            />
+          )}
+          <MaterialIcons name="check" size={22} color={done || hc ? '#fff' : '#8b949e'} />
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={(e) => { e.stopPropagation(); onDelete(); }}
+          hitSlop={11}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete set ${displayNum}`}
+          style={({ pressed }) => [rowS.delBtn, pressed && rowS.delBtnPressed]}
+        >
+          <MaterialIcons name="close" size={16} color={hc ? '#ffffff' : '#8b949e'} />
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -117,65 +200,96 @@ const rowS = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 7,
+    minHeight: 52,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 16,
   },
-  rowPressed: { backgroundColor: 'rgba(88, 166, 255, 0.07)' },
+  rowPressed: { backgroundColor: 'rgba(88, 166, 255, 0.08)' },
+  rowDone: { backgroundColor: 'rgba(46, 160, 67, 0.14)' },
   badge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#21262d',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
-  badgeText: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_700Bold' },
+  badgeText: { color: '#c9d1d9', fontSize: 12, fontFamily: 'Montserrat_800ExtraBold' },
   prevText: {
     flex: 1,
-    color: '#6e7681',
+    color: '#8b949e',
     fontSize: 12,
     fontFamily: 'Montserrat_400Regular',
   },
   valueBox: {
-    width: 56,
-    height: 30,
-    backgroundColor: '#21262d',
-    borderRadius: 6,
+    width: 60,
+    height: 38,
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderTopColor: 'rgba(240, 246, 252, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: 3,
   },
   valueText: {
-    color: '#c9d1d9',
-    fontSize: 13,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 15,
+    fontFamily: 'Montserrat_800ExtraBold',
   },
-  emptyValue: { color: '#3d444e' },
+  emptyValue: { color: '#7d8590' },
   delBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 4,
   },
-  delBtnPressed: { backgroundColor: 'rgba(248,81,73,0.12)' },
+  delBtnPressed: { backgroundColor: 'rgba(248,81,73,0.14)' },
+  checkBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(240, 246, 252, 0.14)',
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+    overflow: 'hidden',
+  },
+  checkBtnDone: { backgroundColor: '#238636', borderColor: 'rgba(63, 185, 80, 0.8)' },
+  checkPressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
+});
+
+// High contrast overrides for set rows (highContrastPalette in tokens.ts).
+const rowHC = StyleSheet.create({
+  badge: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#d0d7de' },
+  valueBox: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  checkBtn: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  text: { color: '#ffffff' },
+  muted: { color: '#d0d7de' },
 });
 
 // ─── SetTableHeader ───────────────────────────────────────────────────────────
 
-function SetTableHeader() {
+// Visual only: each row's accessibilityLabel already says what the columns mean.
+function SetTableHeader({ active }: { active: boolean }) {
+  const hc = useA11y().prefs.highContrast;
+  const cell = [thS.cell, hc && thHC.cell];
   return (
-    <View style={thS.row}>
-      <Text style={[thS.cell, thS.setCol]}>SET</Text>
-      <Text style={[thS.cell, thS.prevCol]}>PREVIOUS</Text>
-      <Text style={[thS.cell, thS.valCol]}>KG</Text>
-      <Text style={[thS.cell, thS.valCol]}>REPS</Text>
-      <View style={thS.delCol} />
+    <View style={thS.row} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Text style={[cell, thS.setCol]} maxFontSizeMultiplier={1.3}>SET</Text>
+      <Text style={[cell, thS.prevCol]} maxFontSizeMultiplier={1.3}>PREVIOUS</Text>
+      <Text style={[cell, thS.valCol]} maxFontSizeMultiplier={1.3}>KG</Text>
+      <Text style={[cell, thS.valCol]} maxFontSizeMultiplier={1.3}>REPS</Text>
+      {active ? <Text style={[cell, thS.doneCol]} maxFontSizeMultiplier={1.3}>DONE</Text> : <View style={thS.delCol} />}
     </View>
   );
 }
@@ -184,64 +298,91 @@ const thS = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingBottom: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: '#21262d',
+    paddingHorizontal: 10,
+    paddingBottom: 6,
     marginBottom: 2,
   },
-  cell: { color: '#6e7681', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
-  setCol: { width: 34 },
+  cell: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.2 },
+  setCol: { width: 38 },
   prevCol: { flex: 1 },
-  valCol: { width: 62, textAlign: 'center' },
-  delCol: { width: 30 },
+  valCol: { width: 66, textAlign: 'center' },
+  delCol: { width: 34 },
+  doneCol: { width: 50, textAlign: 'center' },
 });
+
+const thHC = StyleSheet.create({ cell: { color: '#d0d7de' } });
 
 // ─── ExerciseCard ─────────────────────────────────────────────────────────────
 
 function ExerciseCard({
   exercise,
   sets,
+  active,
+  doneSets,
   onTapSet,
   onDeleteSet,
   onAddSet,
+  onToggleDone,
+  onViewProgress,
+  onEditRoutine,
 }: {
   exercise: Exercise;
   sets: LocalSet[];
+  active: boolean;
+  doneSets: Record<string, DoneSet>;
   onTapSet: (idx: number) => void;
   onDeleteSet: (idx: number) => void;
   onAddSet: () => void;
+  onToggleDone: (idx: number) => void;
+  onViewProgress: () => void;
+  onEditRoutine: () => void;
 }) {
+  const hc = useA11y().prefs.highContrast;
+  // Rare actions live behind ⋮ (Hick's law). Editing the routine leaves the screen, so not mid-workout.
+  const menuItems = [
+    { key: 'progress', label: 'View progress', icon: 'show-chart' as const, onPress: onViewProgress },
+    ...(active ? [] : [{ key: 'edit', label: 'Edit routine', icon: 'edit' as const, onPress: onEditRoutine }]),
+  ];
   return (
-    <View style={exS.card}>
+    <View style={[exS.card, hc && exHC.card]}>
       {/* Name */}
       <View style={exS.nameRow}>
-        <MaterialIcons name="fiber-manual-record" size={8} color="#238636" />
-        <Text style={exS.name}>{exercise.name}</Text>
+        <View style={exS.dot} />
+        <Text style={[exS.name, hc && exHC.text]} accessibilityRole="header">{exercise.name}</Text>
+        <OverflowMenu
+          title={exercise.name}
+          items={menuItems}
+          accessibilityLabel={`More options for ${exercise.name}`}
+        />
       </View>
       {!!exercise.prescription && (
-        <Text style={exS.prescription}>{exercise.prescription}</Text>
+        <Text style={[exS.prescription, hc && exHC.muted]}>{exercise.prescription}</Text>
       )}
 
       {/* Table */}
-      {sets.length > 0 && <SetTableHeader />}
+      {sets.length > 0 && <SetTableHeader active={active} />}
       {sets.map((set, idx) => (
         <SetRow
           key={set.id}
           displayNum={idx + 1}
           set={set}
+          active={active}
+          done={!!doneSets[doneKey(exercise.id, set.setNumber)]}
           onPress={() => onTapSet(idx)}
           onDelete={() => onDeleteSet(idx)}
+          onToggleDone={() => onToggleDone(idx)}
         />
       ))}
 
       {/* Add set */}
       <Pressable
         onPress={onAddSet}
-        style={({ pressed }) => [exS.addBtn, pressed && exS.addBtnPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`Add set to ${exercise.name}`}
+        style={({ pressed }) => [exS.addBtn, hc && exHC.addBtn, pressed && exS.addBtnPressed]}
       >
-        <MaterialIcons name="add" size={15} color="#58a6ff" />
-        <Text style={exS.addText}>Add Set</Text>
+        <MaterialIcons name="add" size={18} color={hc ? '#79c0ff' : '#58a6ff'} />
+        <Text style={[exS.addText, hc && exHC.accent]}>Add set</Text>
       </Pressable>
     </View>
   );
@@ -249,43 +390,63 @@ function ExerciseCard({
 
 const exS = StyleSheet.create({
   card: {
-    backgroundColor: '#0d1117',
-    borderRadius: 8,
+    backgroundColor: 'rgba(1, 4, 9, 0.30)',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#21262d',
+    borderColor: 'rgba(240, 246, 252, 0.07)',
     marginTop: 10,
-    paddingVertical: 10,
+    paddingTop: 12,
+    paddingBottom: 6,
+    paddingHorizontal: 4,
     overflow: 'hidden',
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
-    paddingBottom: 2,
+    gap: 9,
+    paddingLeft: 12,
+    paddingRight: 4,
   },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#3fb950' },
   name: {
-    color: '#c9d1d9',
-    fontSize: 14,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 16,
+    fontFamily: 'Montserrat_800ExtraBold',
     flex: 1,
   },
   prescription: {
-    color: '#6e7681',
-    fontSize: 11,
+    color: '#8b949e',
+    fontSize: 12,
     fontFamily: 'Montserrat_400Regular',
-    paddingHorizontal: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 29,
+    paddingBottom: 10,
   },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginLeft: 10,
+    marginTop: 6,
+    marginBottom: 6,
+    paddingHorizontal: 16,
+    minHeight: 40,
+    borderRadius: 999,
+    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(88, 166, 255, 0.30)',
   },
-  addBtnPressed: { opacity: 0.55 },
-  addText: { color: '#58a6ff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  addBtnPressed: { opacity: 0.6 },
+  addText: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+});
+
+const exHC = StyleSheet.create({
+  card: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  addBtn: { backgroundColor: '#000000', borderColor: '#79c0ff' },
+  text: { color: '#ffffff' },
+  muted: { color: '#d0d7de' },
+  accent: { color: '#79c0ff' },
 });
 
 // ─── MuscleGroupAccordion ─────────────────────────────────────────────────────
@@ -293,33 +454,51 @@ const exS = StyleSheet.create({
 function MuscleGroupAccordion({
   mg,
   setsMap,
+  active,
+  doneSets,
   onTapSet,
   onDeleteSet,
   onAddSet,
+  onToggleDone,
+  onViewProgress,
+  onEditRoutine,
 }: {
   mg: MuscleGroup;
   setsMap: Record<string, LocalSet[]>;
+  active: boolean;
+  doneSets: Record<string, DoneSet>;
   onTapSet: (exId: string, exName: string, idx: number) => void;
   onDeleteSet: (exId: string, idx: number) => void;
   onAddSet: (exId: string, exName: string) => void;
+  onToggleDone: (exId: string, exName: string, idx: number) => void;
+  onViewProgress: (exId: string, exName: string) => void;
+  onEditRoutine: () => void;
 }) {
   const [expanded, setExpanded] = useState(true);
   const totalSets = mg.exercises.reduce((n, ex) => n + (setsMap[ex.id]?.length ?? 0), 0);
+  const hc = useA11y().prefs.highContrast;
 
   return (
-    <View style={mgS.container}>
+    <GlassCard style={mgS.container}>
       <Pressable
         onPress={() => setExpanded((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={`${mg.name}, ${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`}
+        accessibilityState={{ expanded }}
         style={({ pressed }) => [mgS.header, pressed && mgS.headerPressed]}
       >
-        <MaterialIcons
-          name={expanded ? 'keyboard-arrow-down' : 'keyboard-arrow-right'}
-          size={20}
-          color="#58a6ff"
-        />
-        <Text style={mgS.title}>{mg.name}</Text>
-        <View style={mgS.badge}>
-          <Text style={mgS.badgeText}>{totalSets} {totalSets === 1 ? 'set' : 'sets'}</Text>
+        <View style={[mgS.chevron, hc && mgHC.badge]}>
+          <MaterialIcons
+            name={expanded ? 'keyboard-arrow-down' : 'keyboard-arrow-right'}
+            size={20}
+            color={hc ? '#79c0ff' : '#58a6ff'}
+          />
+        </View>
+        <Text style={[mgS.title, hc && mgHC.text]}>{mg.name}</Text>
+        <View style={[mgS.badge, hc && mgHC.badge]}>
+          <Text style={[mgS.badgeText, hc && mgHC.muted]} maxFontSizeMultiplier={1.3}>
+            {totalSets} {totalSets === 1 ? 'set' : 'sets'}
+          </Text>
         </View>
       </Pressable>
 
@@ -330,55 +509,76 @@ function MuscleGroupAccordion({
               key={ex.id}
               exercise={ex}
               sets={setsMap[ex.id] ?? []}
+              active={active}
+              doneSets={doneSets}
               onTapSet={(idx) => onTapSet(ex.id, ex.name, idx)}
               onDeleteSet={(idx) => onDeleteSet(ex.id, idx)}
               onAddSet={() => onAddSet(ex.id, ex.name)}
+              onToggleDone={(idx) => onToggleDone(ex.id, ex.name, idx)}
+              onViewProgress={() => onViewProgress(ex.id, ex.name)}
+              onEditRoutine={onEditRoutine}
             />
           ))}
         </View>
       )}
-    </View>
+    </GlassCard>
   );
 }
 
 const mgS = StyleSheet.create({
   container: {
-    marginBottom: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#30363d',
-    backgroundColor: '#161b22',
-    overflow: 'hidden',
+    marginBottom: 14,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 12,
+    minHeight: 56,
   },
-  headerPressed: { backgroundColor: '#1c232d' },
-  title: { flex: 1, color: '#dae3ee', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  headerPressed: { backgroundColor: 'rgba(240, 246, 252, 0.04)' },
+  chevron: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+  },
+  title: { flex: 1, color: '#f0f6fc', fontSize: 17, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: -0.2 },
   badge: {
-    backgroundColor: '#21262d',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'rgba(240, 246, 252, 0.10)',
   },
-  badgeText: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_700Bold' },
-  body: { paddingHorizontal: 10, paddingBottom: 12 },
+  badgeText: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_700Bold' },
+  // (mgHC below holds the high contrast overrides)
+  body: { paddingHorizontal: 10, paddingBottom: 10 },
+});
+
+const mgHC = StyleSheet.create({
+  container: { backgroundColor: '#0d1117', borderColor: '#d0d7de' },
+  badge: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  text: { color: '#ffffff' },
+  muted: { color: '#d0d7de' },
 });
 
 // ─── EditSetModal ─────────────────────────────────────────────────────────────
 
+// Bottom sheet with two scroll wheels so a set can be logged with one thumb, no keyboard.
+// Remounted (via `key`) for every set it opens, so its state always starts from that set.
 function EditSetModal({
   visible,
   exName,
   displayNum,
   initialWeight,
   initialReps,
+  previous,
+  isNew,
   isSaving,
   onSave,
   onCancel,
@@ -386,28 +586,63 @@ function EditSetModal({
   visible: boolean;
   exName: string;
   displayNum: number;
-  initialWeight: string;
-  initialReps: string;
+  initialWeight: number | null;
+  initialReps: number | null;
+  previous: string | null;
+  isNew: boolean;
   isSaving: boolean;
-  onSave: (weight: string, reps: string) => void;
+  onSave: (weight: number, reps: number) => void;
   onCancel: () => void;
 }) {
-  const [weight, setWeight] = useState(initialWeight);
-  const [reps, setReps] = useState(initialReps);
+  const [weight, setWeight] = useState(initialWeight ?? DEFAULT_WEIGHT);
+  const [reps, setReps] = useState(initialReps ?? DEFAULT_REPS);
+  const { prefs } = useA11y();
+  const hc = prefs.highContrast;
+  const weightValues = useMemo(() => buildValues(WEIGHT_MIN, WEIGHT_MAX, prefs.weightStep), [prefs.weightStep]);
 
-  // Reset inputs every time the modal opens for a different set
-  React.useEffect(() => {
-    if (visible) {
-      setWeight(initialWeight);
-      setReps(initialReps);
+  // Voice: fill the wheels, optionally save. Returns the sentence spoken back to the user.
+  const handleVoice = (cmd: VoiceCommand): string => {
+    const said = (w: number, r: number) => `${formatValue(w)} kilos, ${r} reps`;
+    switch (cmd.kind) {
+      case 'logSet': {
+        const w = cmd.weight ?? weight;
+        const r = cmd.reps ?? reps;
+        setWeight(w);
+        setReps(r);
+        if (cmd.save && !isSaving) {
+          onSave(w, r);
+          return `${said(w, r)}, saving`;
+        }
+        return said(w, r);
+      }
+      case 'repeatLast': {
+        if (initialWeight === null || initialReps === null) return 'No previous set to repeat';
+        setWeight(initialWeight);
+        setReps(initialReps);
+        if (cmd.save && !isSaving) {
+          onSave(initialWeight, initialReps);
+          return `Same as last, ${said(initialWeight, initialReps)}, saving`;
+        }
+        return `Same as last, ${said(initialWeight, initialReps)}`;
+      }
+      case 'save':
+        if (!isSaving) onSave(weight, reps);
+        return `Saving ${said(weight, reps)}`;
+      case 'cancel':
+        onCancel();
+        return 'Cancelled';
+      default:
+        return VOICE_HELP;
     }
-  }, [visible, initialWeight, initialReps]);
+  };
+
+  const hasLast = !isNew && initialWeight !== null && initialReps !== null;
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={prefs.reduceMotion ? 'none' : 'slide'}
       onRequestClose={onCancel}
       statusBarTranslucent
     >
@@ -415,13 +650,23 @@ function EditSetModal({
         style={modalS.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => { Keyboard.dismiss(); onCancel(); }} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="Close without saving"
+        />
 
-        <Pressable style={modalS.card} onPress={Keyboard.dismiss}>
+        <View style={[modalS.card, hc && modalHC.card]}>
+          {!hc && <Sheen radius={28} />}
+          <View style={modalS.grabber} />
+
           {/* Title */}
           <View style={modalS.titleRow}>
-            <MaterialIcons name="edit" size={16} color="#58a6ff" />
-            <Text style={modalS.title} numberOfLines={1}>
+            <View style={modalS.titleIcon}>
+              <MaterialIcons name="edit" size={16} color="#58a6ff" />
+            </View>
+            <Text style={[modalS.title, hc && modalHC.text]} numberOfLines={1} accessibilityRole="header">
               {exName}
             </Text>
             <View style={modalS.setChip}>
@@ -429,72 +674,64 @@ function EditSetModal({
             </View>
           </View>
 
-          <Text style={modalS.hint}>Tap Save to record this set and update your history.</Text>
+          {(hasLast || previous) && (
+            <Text style={[modalS.lastText, hc && modalHC.text]}>
+              {hasLast ? `Last time: ${initialWeight} x ${initialReps}` : ''}
+              {hasLast && previous ? '   ·   ' : ''}
+              {previous ? `Before that: ${previous}` : ''}
+            </Text>
+          )}
 
-          {/* Inputs row */}
-          <View style={modalS.inputsRow}>
-            {/* Weight */}
-            <View style={modalS.inputGroup}>
-              <Text style={modalS.inputLabel}>WEIGHT (KG)</Text>
-              <TextInput
-                style={modalS.input}
-                value={weight}
-                onChangeText={setWeight}
-                keyboardType="numeric"
-                placeholder="0"
-                placeholderTextColor="#3d444e"
-                selectTextOnFocus
-                autoFocus
-              />
-            </View>
-
-            <View style={modalS.divider} />
-
-            {/* Reps */}
-            <View style={modalS.inputGroup}>
-              <Text style={modalS.inputLabel}>REPS</Text>
-              <TextInput
-                style={modalS.input}
-                value={reps}
-                onChangeText={setReps}
-                keyboardType="numeric"
-                placeholder="0"
-                placeholderTextColor="#3d444e"
-                selectTextOnFocus
-              />
-            </View>
+          {/* Wheels */}
+          <View style={modalS.wheelsRow}>
+            <NumberWheel
+              base={weightValues}
+              value={weight}
+              onChange={setWeight}
+              label="Weight"
+              unit="kg"
+              spokenUnit="kilograms"
+              typedMax={WEIGHT_TYPED_MAX}
+            />
+            <NumberWheel
+              base={REPS_VALUES}
+              value={reps}
+              onChange={setReps}
+              label="Reps"
+              unit="reps"
+              spokenUnit="reps"
+              integer
+              typedMax={REPS_TYPED_MAX}
+            />
           </View>
 
-          {/* Actions */}
-          <View style={modalS.actions}>
-            <Pressable
+          <Text style={[modalS.hint, hc && modalHC.muted]}>Scroll, tap a number or use − / +. Long-press to type.</Text>
+
+          {prefs.voiceInput && <VoiceButton onCommand={handleVoice} highContrast={hc} />}
+
+          {/* Actions: in the thumb zone, Save is the biggest target */}
+          <View style={[modalS.actions, prefs.leftHanded && modalS.actionsReversed]}>
+            <GlassButton
+              label="Cancel"
+              variant="glass"
+              size="lg"
               onPress={onCancel}
               disabled={isSaving}
-              style={({ pressed }) => [modalS.cancelBtn, pressed && modalS.btnPressed]}
-            >
-              <Text style={modalS.cancelText}>Cancel</Text>
-            </Pressable>
-
-            <Pressable
+              style={modalS.cancelBtn}
+            />
+            <GlassButton
+              label="Save"
+              icon="check"
+              variant="primary"
+              size="lg"
               onPress={() => onSave(weight, reps)}
-              disabled={isSaving}
-              style={({ pressed }) => [
-                modalS.saveBtn,
-                isSaving && modalS.saveBtnDisabled,
-                pressed && modalS.btnPressed,
-              ]}
-            >
-              {isSaving ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <MaterialIcons name="check" size={15} color="#fff" />
-                  <Text style={modalS.saveText}>Save</Text>
-                </>
-              )}
-            </Pressable>
+              loading={isSaving}
+              accessibilityLabel={`Save set ${displayNum}, ${formatValue(weight)} kilograms, ${reps} reps`}
+              style={modalS.saveBtn}
+              textStyle={modalS.saveText}
+            />
           </View>
-        </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -503,23 +740,38 @@ function EditSetModal({
 const modalS = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
+    backgroundColor: 'rgba(1, 4, 9, 0.62)',
+    justifyContent: 'flex-end',
   },
   card: {
-    width: '100%',
-    backgroundColor: '#161b22',
-    borderRadius: 16,
+    marginHorizontal: 8,
+    marginBottom: 8,
+    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: '#30363d',
-    padding: 20,
-    gap: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderTopColor: 'rgba(240, 246, 252, 0.20)',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 18,
+    gap: 12,
+    overflow: 'hidden',
+  },
+  grabber: {
+    alignSelf: 'center',
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(240, 246, 252, 0.25)',
+    marginBottom: 4,
+  },
+  titleIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
   },
   titleRow: {
     flexDirection: 'row',
@@ -528,17 +780,17 @@ const modalS = StyleSheet.create({
   },
   title: {
     flex: 1,
-    color: '#dae3ee',
-    fontSize: 15,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 18,
+    fontFamily: 'Montserrat_800ExtraBold',
   },
   setChip: {
-    backgroundColor: '#21262d',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'rgba(88, 166, 255, 0.35)',
   },
   setChipText: {
     color: '#58a6ff',
@@ -546,79 +798,37 @@ const modalS = StyleSheet.create({
     fontFamily: 'Montserrat_700Bold',
     letterSpacing: 0.5,
   },
+  lastText: {
+    color: '#c9d1d9',
+    fontSize: 13,
+    fontFamily: 'Montserrat_700Bold',
+  },
+  wheelsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
   hint: {
-    color: '#6e7681',
+    color: '#8b949e',
     fontSize: 11,
     fontFamily: 'Montserrat_400Regular',
     lineHeight: 16,
-  },
-  inputsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 0,
-  },
-  inputGroup: {
-    flex: 1,
-    gap: 6,
-    alignItems: 'center',
-  },
-  inputLabel: {
-    color: '#6e7681',
-    fontSize: 9,
-    fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 0.8,
-  },
-  input: {
-    width: '100%',
-    height: 52,
-    backgroundColor: '#0d1117',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 8,
-    color: '#c9d1d9',
-    fontSize: 22,
-    fontFamily: 'Montserrat_700Bold',
     textAlign: 'center',
-  },
-  divider: {
-    width: 1,
-    height: 52,
-    backgroundColor: '#30363d',
-    marginHorizontal: 12,
-    alignSelf: 'flex-end',
   },
   actions: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
   },
-  cancelBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#30363d',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelText: { color: '#8b949e', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  saveBtn: {
-    flex: 2,
-    height: 44,
-    borderRadius: 8,
-    backgroundColor: '#238636',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    shadowColor: '#238636',
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  saveBtnDisabled: { opacity: 0.6 },
-  saveText: { color: '#fff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  btnPressed: { opacity: 0.7 },
+  // Left-handed layout: Save (the big button) under the left thumb.
+  actionsReversed: { flexDirection: 'row-reverse' },
+  cancelBtn: { flex: 1 },
+  saveBtn: { flex: 2 },
+  saveText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.5 },
+});
+
+const modalHC = StyleSheet.create({
+  card: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  text: { color: '#ffffff' },
+  muted: { color: '#d0d7de' },
 });
 
 // ─── EditRoutineModal ─────────────────────────────────────────────────────────
@@ -736,7 +946,7 @@ function EditRoutineModal({
                     <TextInput
                       style={ermS.input}
                       placeholder="Exercise Name (e.g. Incline Bench Press)"
-                      placeholderTextColor="#3d444e"
+                      placeholderTextColor="#7d8590"
                       value={newExName}
                       onChangeText={setNewExName}
                       autoFocus
@@ -744,7 +954,7 @@ function EditRoutineModal({
                     <TextInput
                       style={ermS.inputSmall}
                       placeholder="Prescription / Notes (e.g. 3x8-10 reps)"
-                      placeholderTextColor="#3d444e"
+                      placeholderTextColor="#7d8590"
                       value={newExPrescription}
                       onChangeText={setNewExPrescription}
                     />
@@ -787,7 +997,7 @@ function EditRoutineModal({
                 <TextInput
                   style={ermS.input}
                   placeholder="Group Name (e.g. Biceps & Forearms)"
-                  placeholderTextColor="#3d444e"
+                  placeholderTextColor="#7d8590"
                   value={newMgName}
                   onChangeText={setNewMgName}
                   autoFocus
@@ -962,7 +1172,8 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   // Build initial local set state from workout day data
   const [setsMap, setSetsMap] = useState<Record<string, LocalSet[]>>(() => {
     const map: Record<string, LocalSet[]> = {};
-    for (const mg of day.muscleGroups) {
+    // Overlay sets still waiting in the offline queue, so they don't look lost after re-opening.
+    for (const mg of applyPending(day, getQueue(), getIdMap()).muscleGroups) {
       for (const ex of mg.exercises) {
         map[ex.id] = toLocalSets(ex.sets ?? []);
       }
@@ -975,10 +1186,79 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   const [isSavingSet, setIsSavingSet] = useState(false);
   const [isSavingWorkout, setIsSavingWorkout] = useState(false);
 
+  // Gym mode: a running workout, the sets ticked off in it, and the rest timer.
+  const { prefs } = useA11y();
+  const [session, setSession] = useState<{ startedAt: number } | null>(null);
+  const [doneSets, setDoneSets] = useState<Record<string, DoneSet>>({});
+  const [rest, setRest] = useState<{ endAt: number; total: number } | null>(null);
+  const [restDuration, setRestDuration] = useState(DEFAULT_REST_SEC); // remembers +/- adjustments
+  const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const [prCount, setPrCount] = useState(0);
+
+  // Personal records: each exercise's best weight / e1RM from set_logs, raised as new PRs land.
+  const [bests, setBests] = useState<Record<string, Best>>({});
+  const [pr, setPr] = useState<PrNotice | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const exIds = day.muscleGroups.flatMap((mg) => mg.exercises.map((ex) => ex.id));
+    getSetLogs(exIds).then(({ data: logs }) => {
+      // Logs carry server ids; a routine made offline still uses its phone ids on screen.
+      const onScreen = new Set(exIds);
+      const toLocal: Record<string, string> = {};
+      for (const [local, real] of Object.entries(getIdMap())) if (onScreen.has(local)) toLocal[real] = local;
+      const mapped = logs.map((l) => (toLocal[l.exerciseId] ? { ...l, exerciseId: toLocal[l.exerciseId] } : l));
+      if (alive) setBests(bestsByExercise(mapped));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [day]);
+
+  const { prefs: a11yPrefs } = useA11y();
+  const hc = a11yPrefs.highContrast;
+
+  // Delete with undo: the row disappears at once, the DB delete runs when the snackbar expires.
+  const [pendingSetDelete, setPendingSetDelete] = useState<{ exId: string; set: LocalSet; idx: number } | null>(null);
+  const [undo, setUndo] = useState<UndoNotice | null>(null);
+
+  // ⋮ > View progress: chart for one exercise, fetched fresh so it includes today's sets.
+  const [progressFor, setProgressFor] = useState<{ name: string; logs: SetLog[] } | null>(null);
+
+  const exerciseName = (exId: string) =>
+    workoutDay.muscleGroups.flatMap((mg) => mg.exercises).find((ex) => ex.id === exId)?.name ?? 'Exercise';
+
+  // When a queued new set syncs, replace its temp id so later edits update instead of insert.
+  useEffect(
+    () =>
+      subscribeIdChanges((map) => {
+        setSetsMap((prev) => {
+          let changed = false;
+          const next: Record<string, LocalSet[]> = {};
+          for (const [exId, list] of Object.entries(prev)) {
+            next[exId] = list.map((st) => {
+              if (!map[st.id]) return st;
+              changed = true;
+              return { ...st, id: map[st.id] };
+            });
+          }
+          return changed ? next : prev;
+        });
+      }),
+    []
+  );
+
+  // Keep the screen on during a workout so the phone doesn't lock between sets.
+  useEffect(() => {
+    if (!session) return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [session]);
+
   // Derive modal display values from the current editing target
   const editingSet = editing ? setsMap[editing.exId]?.[editing.setIdx] : null;
-  const modalInitWeight = editingSet?.weight !== null ? String(editingSet?.weight ?? '') : '';
-  const modalInitReps   = editingSet?.reps   !== null ? String(editingSet?.reps   ?? '') : '';
 
   // ── Open popup for existing or new local set ─────────────────────────────
 
@@ -1009,41 +1289,52 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
   // ── Delete a set ─────────────────────────────────────────────────────────
 
-  const handleDeleteSet = useCallback((exId: string, idx: number) => {
+  // Runs the real delete for a set removed from the list (local-only sets need no DB call).
+  const commitSetDelete = async (pending: { set: LocalSet } | null) => {
+    if (pending) await deleteSet(pending.set.id);
+  };
+
+  const handleDeleteSet = (exId: string, idx: number) => {
     const set = setsMap[exId]?.[idx];
     if (!set) return;
+    // A second delete commits the first one right away.
+    if (pendingSetDelete) commitSetDelete(pendingSetDelete);
+    setPendingSetDelete({ exId, set, idx });
+    setSetsMap((prev) => ({ ...prev, [exId]: prev[exId].filter((_, i) => i !== idx) }));
+    setUndo({ key: Date.now(), message: `Deleted set ${idx + 1} of ${exerciseName(exId)}` });
+  };
 
-    const doDelete = async () => {
-      // If it's a real DB row, delete it remotely
-      if (!set.id.startsWith('new-')) {
-        await deleteSingleSet(set.id);
-      }
+  const handleUndoDelete = () => {
+    if (pendingSetDelete) {
+      const { exId, set, idx } = pendingSetDelete;
       setSetsMap((prev) => {
-        const updated = prev[exId].filter((_, i) => i !== idx);
-        return { ...prev, [exId]: updated };
+        const list = [...(prev[exId] ?? [])];
+        list.splice(Math.min(idx, list.length), 0, set);
+        return { ...prev, [exId]: list };
       });
-    };
-
-    if (set.id.startsWith('new-')) {
-      doDelete();
-    } else {
-      Alert.alert('Remove Set', 'Delete this set?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: doDelete },
-      ]);
     }
-  }, [setsMap]);
+    setPendingSetDelete(null);
+    setUndo(null);
+  };
 
-  // ── Save popup ────────────────────────────────────────────────────────────
+  const handleUndoExpire = () => {
+    commitSetDelete(pendingSetDelete);
+    setPendingSetDelete(null);
+    setUndo(null);
+  };
 
-  const handleModalSave = async (weightStr: string, repsStr: string) => {
-    if (!editing) return;
-    const { exId, setIdx, isNew } = editing;
+  const handleViewProgress = async (exId: string, exName: string) => {
+    const { data: logs } = await getSetLogs([exId]);
+    setProgressFor({ name: exName, logs });
+  };
+
+  // ── Save a set ────────────────────────────────────────────────────────────
+
+  // Saves one set to Supabase and local state. Returns true on success.
+  const persistSet = async (exId: string, setIdx: number, newWeight: number, newReps: number): Promise<boolean> => {
     const set = setsMap[exId]?.[setIdx];
-    if (!set) return;
-
-    const newWeight = weightStr.trim() !== '' ? parseFloat(weightStr) : null;
-    const newReps   = repsStr.trim()   !== '' ? parseInt(repsStr, 10) : null;
+    if (!set) return false;
+    const isNew = set.id.startsWith('new-');
 
     // Carry current values → previous (only if they were real numbers, not for brand-new sets)
     let newPrevious = set.previous;
@@ -1062,10 +1353,30 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
     setIsSavingSet(true);
     try {
-      const { success, savedId } = await upsertSingleSet(exId, updatedSet);
-      if (!success) {
-        Alert.alert('Error', 'Could not save set. Please try again.');
-        return;
+      // Offline-first: writes through when it can, otherwise queues on the phone (also the
+      // set_logs entry). It never fails, so a set is never lost to bad gym signal.
+      const { status, savedId } = await saveSet(exId, updatedSet, {
+        weight: newWeight,
+        reps: newReps,
+        loggedAt: new Date().toISOString(),
+      });
+      triggerHaptic('setSaved');
+      const queuedNote = status === 'queued' ? ' Offline, it will sync later.' : '';
+
+      // PR check works offline too: bests are kept on the phone.
+      const prKind = detectPR(bests[exId], newWeight, newReps);
+      setBests((prev) => ({ ...prev, [exId]: applyToBest(prev[exId], newWeight, newReps) }));
+      if (prKind) {
+        const exName = exerciseName(exId);
+        setPr({ key: Date.now(), exName, weight: newWeight, reps: newReps, kind: prKind });
+        if (session) setPrCount((c) => c + 1);
+        AccessibilityInfo.announceForAccessibility(
+          `New personal record! ${exName}, ${formatValue(newWeight)} kilograms for ${newReps} reps.${queuedNote}`
+        );
+      } else {
+        AccessibilityInfo.announceForAccessibility(
+          `Set saved, ${formatValue(newWeight)} kilograms, ${newReps} reps.${queuedNote}`
+        );
       }
 
       // Update local state immediately — no re-fetch needed
@@ -1080,12 +1391,110 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
         };
         return { ...prev, [exId]: updated };
       });
-      setEditing(null);
+      return true;
     } catch (err: any) {
       Alert.alert('Error', err?.message ?? 'An error occurred.');
+      return false;
     } finally {
       setIsSavingSet(false);
     }
+  };
+
+  // ── Gym mode ──────────────────────────────────────────────────────────────
+
+  const startRest = () => {
+    setRest({ endAt: Date.now() + restDuration * 1000, total: restDuration });
+  };
+
+  // `set` holds the values from before this save. If the set was already ticked this workout,
+  // keep its original "before" values so a re-edit doesn't count as beating itself.
+  const markDone = (exId: string, set: LocalSet, weight: number, reps: number) => {
+    const key = doneKey(exId, set.setNumber);
+    const isNew = set.id.startsWith('new-');
+    setDoneSets((prev) => ({
+      ...prev,
+      [key]: {
+        exerciseId: exId,
+        weight,
+        reps,
+        beforeWeight: prev[key] ? prev[key].beforeWeight : isNew ? null : set.weight,
+        beforeReps: prev[key] ? prev[key].beforeReps : isNew ? null : set.reps,
+      },
+    }));
+    startRest();
+  };
+
+  const handleToggleDone = async (exId: string, exName: string, setIdx: number) => {
+    if (isSavingSet) return;
+    const set = setsMap[exId]?.[setIdx];
+    if (!set) return;
+    const key = doneKey(exId, set.setNumber);
+
+    if (doneSets[key]) {
+      // Un-tick only changes the workout tally; the saved values stay.
+      setDoneSets((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+    // Nothing to log yet: open the wheels instead. Saving there ticks the set.
+    if (set.weight === null || set.reps === null) {
+      handleTapSet(exId, exName, setIdx);
+      return;
+    }
+    if (await persistSet(exId, setIdx, set.weight, set.reps)) {
+      markDone(exId, set, set.weight, set.reps);
+    }
+  };
+
+  const handleStartWorkout = () => {
+    setSession({ startedAt: Date.now() });
+    setDoneSets({});
+    setPrCount(0);
+    setSummary(null);
+    triggerHaptic('tick');
+    AccessibilityInfo.announceForAccessibility('Workout started. Tick each set when it is done.');
+  };
+
+  const handleFinishWorkout = () => {
+    if (!session) return;
+    setRest(null);
+    const result = summarizeSession(Object.values(doneSets), session.startedAt, Date.now());
+    setSummary(result);
+    triggerHaptic('setSaved');
+  };
+
+  const confirmFinish = () => {
+    Alert.alert('Finish workout?', 'Your sets are already saved.', [
+      { text: 'Keep going', style: 'cancel' },
+      { text: 'Finish', onPress: handleFinishWorkout },
+    ]);
+  };
+
+  const handleRestAdjust = (deltaSec: number) => {
+    const now = Date.now();
+    setRest((r) => r && { endAt: Math.max(now + 1000, r.endAt + deltaSec * 1000), total: Math.max(1, r.total + deltaSec) });
+    setRestDuration((d) => Math.min(MAX_REST_SEC, Math.max(MIN_REST_SEC, d + deltaSec)));
+  };
+
+  const handleRestFinished = () => {
+    triggerHaptic('restDone');
+    AccessibilityInfo.announceForAccessibility('Rest over. Next set.');
+    if (prefs.audioCues) speak('Rest over. Next set.');
+  };
+
+  // ── Save popup ────────────────────────────────────────────────────────────
+
+  const handleModalSave = async (newWeight: number, newReps: number) => {
+    if (!editing) return;
+    const { exId, setIdx } = editing;
+    const set = setsMap[exId]?.[setIdx];
+    if (!set) return;
+    if (!(await persistSet(exId, setIdx, newWeight, newReps))) return;
+    setEditing(null);
+    if (session) markDone(exId, set, newWeight, newReps);
   };
 
   // ── Cancel popup ──────────────────────────────────────────────────────────
@@ -1098,6 +1507,11 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
   const handleDone = async () => {
     if (isSavingWorkout) return;
+    if (pendingSetDelete) {
+      setPendingSetDelete(null);
+      setUndo(null);
+      await commitSetDelete(pendingSetDelete);
+    }
 
     // Scan for any local-only sets starting with 'new-'
     const unsavedSets: { exId: string; set: LocalSet }[] = [];
@@ -1126,14 +1540,12 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
           reps: set.reps,
           previous: set.previous,
         };
-        return upsertSingleSet(exId, updatedSet);
+        // No set_logs entry: these sets were never confirmed, only filled in.
+        return saveSet(exId, updatedSet, null);
       });
 
-      const results = await Promise.all(tasks);
-      const allOk = results.every((r) => r.success);
-      if (!allOk) {
-        Alert.alert('Save Alert', 'Some new sets could not be automatically saved.');
-      }
+      // saveSet never fails: anything it can't send now is queued on the phone.
+      await Promise.all(tasks);
     } catch (err) {
       console.error('Failed to auto-save sets on exit:', err);
     } finally {
@@ -1142,41 +1554,71 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     }
   };
 
+  // Leaving mid-workout asks first, so a workout isn't ended by accident.
+  const requestExit = () => {
+    if (session) confirmFinish();
+    else handleDone();
+  };
+
+  const handleCloseSummary = () => {
+    setSummary(null);
+    setSession(null);
+    setDoneSets({});
+    handleDone();
+  };
+
+  // Android back behaves like the Done button, so unsaved sets are never lost.
+  // Re-subscribes every render so the handler always sees the current state.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      requestExit();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  const doneCount = Object.keys(doneSets).length;
+  const exerciseTotal = workoutDay.muscleGroups.reduce((n, mg) => n + mg.exercises.length, 0);
+
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <View style={s.root}>
+    <View style={[s.root, hc && sHC.root]}>
       {/* Header */}
-      <View style={s.header}>
-        <Pressable
-          onPress={handleDone}
+      <View style={[s.header, hc && sHC.header]}>
+        <GlassIconButton
+          icon="arrow-back"
+          onPress={requestExit}
           disabled={isSavingWorkout || isSavingSet}
-          style={({ pressed }) => [s.backBtn, pressed && s.pressed]}
-        >
-          <MaterialIcons name="arrow-back" size={22} color="#58a6ff" />
-          <Text style={s.backText}>Back</Text>
-        </Pressable>
+          accessibilityLabel="Back"
+          tone="accent"
+        />
 
         <View style={s.headerRightActions}>
-          {/* Edit Routine Structure button — opens AddWorkout screen in edit mode */}
-          <Pressable
-            onPress={() => onEdit(workoutDay)}
-            disabled={isSavingWorkout || isSavingSet}
-            style={({ pressed }) => [s.editBtn, pressed && s.pressed]}
-          >
-            <MaterialIcons name="edit" size={14} color="#58a6ff" />
-            <Text style={s.editBtnText}>EDIT</Text>
-          </Pressable>
+          {/* During a workout the clock replaces EDIT (editing the routine would leave the screen) */}
+          {session ? (
+            <ElapsedClock startedAt={session.startedAt} />
+          ) : (
+            <GlassButton
+              label="Edit"
+              icon="edit"
+              variant="accent"
+              size="sm"
+              onPress={() => onEdit(workoutDay)}
+              disabled={isSavingWorkout || isSavingSet}
+              accessibilityLabel="Edit routine"
+            />
+          )}
 
           {/* Done — saves any unsaved local sets before exiting */}
-          <Pressable
-            onPress={handleDone}
+          <GlassButton
+            label="Done"
+            icon="check"
+            variant="primary"
+            size="sm"
+            onPress={requestExit}
             disabled={isSavingWorkout || isSavingSet}
-            style={({ pressed }) => [s.doneBtn, pressed && s.pressed]}
-          >
-            <MaterialIcons name="check" size={15} color="#fff" />
-            <Text style={s.doneBtnText}>DONE</Text>
-          </Pressable>
+          />
         </View>
       </View>
 
@@ -1185,18 +1627,27 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
         contentContainerStyle={s.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
+        <SyncPill />
+
         {/* Left-aligned Workout Day Title & Note */}
         <View style={s.dayTitleContainer}>
-          <Text style={s.dayTitleText}>{workoutDay.name}</Text>
+          <Text style={[s.eyebrow, hc && sHC.muted]}>
+            {session ? 'Workout in progress' : 'Workout'} · {exerciseTotal} {exerciseTotal === 1 ? 'exercise' : 'exercises'}
+          </Text>
+          <Text style={[s.dayTitleText, hc && sHC.text]} accessibilityRole="header">{workoutDay.name}</Text>
           {!!workoutDay.note && (
-            <Text style={s.noteTextPlain}>{workoutDay.note}</Text>
+            <Text style={[s.noteTextPlain, hc && sHC.muted]}>{workoutDay.note}</Text>
           )}
         </View>
 
         {/* Hint */}
-        <View style={s.hintRow}>
-          <MaterialIcons name="touch-app" size={13} color="#6e7681" />
-          <Text style={s.hintText}>Tap a set row to log weight & reps</Text>
+        <View style={[s.hintRow, hc && sHC.hintRow]}>
+          <MaterialIcons name="touch-app" size={13} color={hc ? '#d0d7de' : '#8b949e'} />
+          <Text style={[s.hintText, hc && sHC.muted]}>
+            {session
+              ? 'Tap ✓ when a set is done. Tap the row to change weight or reps.'
+              : 'Tap a set row to log weight & reps'}
+          </Text>
         </View>
 
         {/* Muscle group accordions */}
@@ -1205,20 +1656,80 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
             key={mg.id}
             mg={mg}
             setsMap={setsMap}
+            active={!!session}
+            doneSets={doneSets}
             onTapSet={handleTapSet}
             onDeleteSet={handleDeleteSet}
             onAddSet={handleAddSet}
+            onToggleDone={handleToggleDone}
+            onViewProgress={handleViewProgress}
+            onEditRoutine={() => onEdit(workoutDay)}
           />
         ))}
       </ScrollView>
 
+      {/* Rest timer + start/finish: floating at the bottom of the screen, in the thumb zone */}
+      <View style={[s.bottomBar, hc && sHC.bottomBar]} pointerEvents="box-none">
+        {!hc && (
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(11, 20, 28, 0)', 'rgba(11, 20, 28, 0.92)']}
+            locations={[0, 0.45]}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        {rest && (
+          <RestTimer
+            endAt={rest.endAt}
+            total={rest.total}
+            onAdjust={handleRestAdjust}
+            onSkip={() => setRest(null)}
+            onFinished={handleRestFinished}
+          />
+        )}
+        {session ? (
+          <GlassButton
+            label={`Finish workout · ${doneCount} ${doneCount === 1 ? 'set' : 'sets'}`}
+            icon="flag"
+            variant="glass"
+            size="lg"
+            onPress={confirmFinish}
+            accessibilityLabel={`Finish workout, ${doneCount} ${doneCount === 1 ? 'set' : 'sets'} done`}
+            style={s.finishBtn}
+            textStyle={s.bigBtnText}
+          />
+        ) : (
+          <GlassButton
+            label="Start workout"
+            icon="play-arrow"
+            variant="primary"
+            size="lg"
+            onPress={handleStartWorkout}
+            textStyle={s.bigBtnText}
+          />
+        )}
+      </View>
+
+      <PrBanner pr={pr} onHide={() => setPr(null)} />
+      <UndoSnackbar undo={undo} onUndo={handleUndoDelete} onExpire={handleUndoExpire} bottom={96} />
+      <ExerciseProgress
+        name={progressFor?.name ?? null}
+        logs={progressFor?.logs ?? []}
+        onClose={() => setProgressFor(null)}
+      />
+
+      <WorkoutSummary summary={summary} dayName={workoutDay.name} prCount={prCount} onClose={handleCloseSummary} />
+
       {/* Edit set modal */}
       <EditSetModal
+        key={editing ? `${editing.exId}-${editing.setIdx}` : 'closed'}
         visible={!!editing}
         exName={editing?.exName ?? ''}
         displayNum={(editing ? setsMap[editing.exId]?.findIndex((_, i) => i === editing.setIdx) ?? 0 : 0) + 1}
-        initialWeight={modalInitWeight}
-        initialReps={modalInitReps}
+        initialWeight={editingSet?.weight ?? null}
+        initialReps={editingSet?.reps ?? null}
+        previous={editingSet?.previous ?? null}
+        isNew={editing?.isNew ?? false}
         isSaving={isSavingSet}
         onSave={handleModalSave}
         onCancel={handleModalCancel}
@@ -1227,10 +1738,10 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
       {/* Saving overlay */}
       {isSavingWorkout && (
         <View style={s.savingOverlay}>
-          <View style={s.savingCard}>
+          <GlassCard tone="strong" style={s.savingCard}>
             <ActivityIndicator size="large" color="#58a6ff" />
             <Text style={s.savingText}>Saving workout…</Text>
-          </View>
+          </GlassCard>
         </View>
       )}
     </View>
@@ -1240,16 +1751,15 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 // ─── Screen Styles ────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b141c' },
+  root: { flex: 1, backgroundColor: 'transparent' },
 
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#21262d',
+    paddingTop: 10,
+    paddingBottom: 6,
     gap: 8,
   },
   backBtn: {
@@ -1270,7 +1780,7 @@ const s = StyleSheet.create({
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   editBtn: {
     flexDirection: 'row',
@@ -1304,29 +1814,38 @@ const s = StyleSheet.create({
 
   scrollContent: {
     paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 80,
+    paddingTop: 12,
+    paddingBottom: 200,
   },
 
   dayTitleContainer: {
     alignItems: 'flex-start',
     justifyContent: 'flex-start',
-    marginBottom: 12,
-    paddingTop: 2,
+    marginBottom: 14,
+    marginTop: 8,
+    paddingHorizontal: 4,
+    gap: 4,
+  },
+  eyebrow: {
+    color: '#8b949e',
+    fontSize: 11,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
   },
   dayTitleText: {
-    color: '#dae3ee',
-    fontSize: 22,
-    lineHeight: 28,
-    fontFamily: 'Montserrat_800ExtraBold',
+    color: '#f0f6fc',
+    fontSize: 32,
+    lineHeight: 38,
+    fontFamily: 'Montserrat_900Black',
+    letterSpacing: -0.8,
     textAlign: 'left',
   },
   noteTextPlain: {
     color: '#8b949e',
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: 'Montserrat_400Regular',
-    marginTop: 4,
-    lineHeight: 17,
+    lineHeight: 20,
   },
 
   noteCard: {
@@ -1346,10 +1865,33 @@ const s = StyleSheet.create({
   hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginBottom: 12,
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginBottom: 14,
+    marginHorizontal: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(240, 246, 252, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 246, 252, 0.08)',
   },
-  hintText: { color: '#6e7681', fontSize: 11, fontFamily: 'Montserrat_400Regular' },
+  hintText: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular', flexShrink: 1 },
+
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 28,
+    paddingBottom: 14,
+  },
+  finishBtn: {
+    backgroundColor: 'rgba(46, 160, 67, 0.16)',
+    borderColor: 'rgba(63, 185, 80, 0.6)',
+  },
+  bigBtnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
 
   savingOverlay: {
     ...StyleSheet.absoluteFill,
@@ -1359,10 +1901,6 @@ const s = StyleSheet.create({
     zIndex: 999,
   },
   savingCard: {
-    backgroundColor: '#161b22',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#30363d',
     padding: 28,
     alignItems: 'center',
     gap: 14,
@@ -1373,4 +1911,14 @@ const s = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Montserrat_700Bold',
   },
+});
+
+// High contrast overrides for the screen shell (highContrastPalette in tokens.ts).
+const sHC = StyleSheet.create({
+  root: { backgroundColor: '#000000' },
+  header: { borderBottomColor: '#d0d7de' },
+  text: { color: '#ffffff' },
+  muted: { color: '#d0d7de' },
+  hintRow: { backgroundColor: '#000000', borderColor: '#d0d7de' },
+  bottomBar: { backgroundColor: '#000000', borderTopWidth: 1, borderTopColor: '#d0d7de', paddingTop: 12 },
 });

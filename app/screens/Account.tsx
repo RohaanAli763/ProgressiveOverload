@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  Pressable,
+  Alert,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -9,6 +9,11 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import AccessibilitySettings from './AccessibilitySettings';
+import { useSyncStatus } from '../services/offlineSync';
+import { formatAgo } from '../lib/time';
+import { GlassButton, GlassCard, GlassPressable } from '../components/ui/Glass';
+import { TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
 interface AccountProps {
   session?: Session | null;
@@ -16,23 +21,46 @@ interface AccountProps {
 
 export default function Account({ session }: AccountProps) {
   const [signingOut, setSigningOut] = useState(false);
+  const [showA11y, setShowA11y] = useState(false);
   const email = session?.user?.email || 'Logged in user';
   const initial = email.charAt(0).toUpperCase();
 
-  const handleSignOut = async () => {
+  const { pending, failed, online, lastSyncedAt } = useSyncStatus();
+
+  const signOut = async () => {
     setSigningOut(true);
     try {
-      await supabase.auth.signOut();
+      // A normal sign out tells the server; offline that fails, so fall back to this phone only.
+      const { error } = await supabase.auth.signOut();
+      if (error) await supabase.auth.signOut({ scope: 'local' });
     } catch (err) {
       console.error('Error signing out:', err);
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     } finally {
       setSigningOut(false);
     }
   };
 
+  // Waiting changes are kept per account on this phone, so they are not lost: say so first.
+  const handleSignOut = () => {
+    const waiting = pending + failed;
+    if (waiting === 0) {
+      void signOut();
+      return;
+    }
+    Alert.alert(
+      'Changes not synced yet',
+      `${waiting} ${waiting === 1 ? 'change is' : 'changes are'} still on this phone only. They will sync the next time you sign in here. Sign out anyway?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+      ]
+    );
+  };
+
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <GlassCard style={styles.card}>
         <View style={styles.profileHeader}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initial}</Text>
@@ -43,44 +71,62 @@ export default function Account({ session }: AccountProps) {
             </Text>
             <View style={styles.statusBadge}>
               <View style={styles.statusDot} />
-              <Text style={styles.statusText}>Authenticated</Text>
+              <Text style={styles.statusText}>Signed in</Text>
             </View>
           </View>
         </View>
-      </View>
+      </GlassCard>
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.signOutButton,
-          signingOut && styles.signOutButtonDisabled,
-          pressed && styles.pressed,
-        ]}
-        onPress={handleSignOut}
-        disabled={signingOut}
+      <GlassPressable
+        onPress={() => setShowA11y(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Accessibility settings"
+        accessibilityHint="High contrast, voice input, left-handed layout, vibration, spoken alerts, weight step"
+        style={styles.settingsRow}
       >
-        {signingOut ? (
-          <ActivityIndicator color="#f85149" size="small" />
-        ) : (
-          <>
-            <MaterialIcons name="logout" size={18} color="#f85149" />
-            <Text style={styles.signOutText}>Sign Out</Text>
-          </>
-        )}
-      </Pressable>
-    </View>
+        <View style={styles.settingsIcon}>
+          <MaterialIcons name="accessibility-new" size={22} color="#58a6ff" />
+        </View>
+        <View style={styles.settingsText}>
+          <Text style={styles.settingsTitle}>Accessibility</Text>
+          <Text style={styles.settingsDetail}>Contrast, voice, left-handed, vibration, weight step</Text>
+        </View>
+        <MaterialIcons name="chevron-right" size={22} color="#8b949e" />
+      </GlassPressable>
+
+      <GlassCard style={styles.settingsRow} accessible accessibilityLabel={`Sync. ${online ? 'Online' : 'Offline'}. Last synced ${formatAgo(lastSyncedAt)}. ${pending} changes waiting.`}>
+        <View style={[styles.settingsIcon, !online && styles.settingsIconWarn]}>
+          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? '#58a6ff' : '#d29922'} />
+        </View>
+        <View style={styles.settingsText}>
+          <Text style={styles.settingsTitle}>Sync</Text>
+          <Text style={styles.settingsDetail}>
+            {online ? 'Online' : 'Offline'} · last synced {formatAgo(lastSyncedAt)}
+            {pending > 0 ? ` · ${pending} waiting` : ''}
+          </Text>
+        </View>
+      </GlassCard>
+
+      <GlassButton
+        label="Sign out"
+        icon="logout"
+        variant="danger"
+        onPress={handleSignOut}
+        loading={signingOut}
+        style={styles.signOutButton}
+      />
+
+      <AccessibilitySettings visible={showA11y} onClose={() => setShowA11y(false)} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    gap: 16,
+    gap: 14,
+    paddingBottom: TAB_SCREEN_BOTTOM_PADDING,
   },
   card: {
-    backgroundColor: '#161b22',
-    borderColor: '#30363d',
-    borderWidth: 1,
-    borderRadius: 20,
     padding: 20,
     gap: 16,
   },
@@ -90,9 +136,9 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: 'rgba(88, 166, 255, 0.15)',
     borderWidth: 1,
     borderColor: 'rgba(88, 166, 255, 0.4)',
@@ -154,26 +200,26 @@ const styles = StyleSheet.create({
     fontFamily: 'Montserrat_400Regular',
     marginTop: 2,
   },
-  signOutButton: {
+  settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    minHeight: 72,
+    paddingHorizontal: 14,
+  },
+  settingsIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(248, 81, 73, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(248, 81, 73, 0.3)',
-    borderRadius: 14,
-    height: 48,
-    gap: 8,
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
   },
-  signOutButtonDisabled: {
-    opacity: 0.6,
-  },
-  signOutText: {
-    color: '#f85149',
-    fontSize: 15,
-    fontFamily: 'Montserrat_700Bold',
-  },
-  pressed: {
-    opacity: 0.8,
+  settingsIconWarn: { backgroundColor: 'rgba(210, 153, 34, 0.16)' },
+  settingsText: { flex: 1, gap: 2 },
+  settingsTitle: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  settingsDetail: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  signOutButton: {
+    marginTop: 6,
   },
 });

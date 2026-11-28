@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
+import { AppBackground, GlassCard, Sheen } from '../components/ui/Glass';
 
 interface AuthProps {
   onSuccess?: () => void;
@@ -124,6 +126,7 @@ export default function Auth({ onSuccess }: AuthProps) {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <AppBackground />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -131,20 +134,21 @@ export default function Auth({ onSuccess }: AuthProps) {
       >
         <View style={styles.header}>
           <View style={styles.iconBadge}>
-            <MaterialIcons name="fitness-center" size={36} color="#58a6ff" />
+            <Sheen radius={32} />
+            <Image source={require('../../assets/splash-logo.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           </View>
-          <Text style={styles.appName}>GymYaki</Text>
+          <Text style={styles.appName} accessibilityRole="header">GymYaki</Text>
           <Text style={styles.tagline}>Track sets. Overload lifts. Progress daily.</Text>
         </View>
 
-        <View style={styles.card}>
+        <GlassCard radius={28} style={styles.card}>
           <Text style={styles.welcomeTitle}>Welcome to GymYaki</Text>
           <Text style={styles.welcomeSubtitle}>
             Sign in with your Google account to access your workouts and history.
           </Text>
 
           {errorMessage ? (
-            <View style={styles.errorBox}>
+            <View style={styles.errorBox} accessibilityLiveRegion="assertive" accessibilityRole="alert">
               <MaterialIcons name="error-outline" size={18} color="#f85149" />
               <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
@@ -158,6 +162,9 @@ export default function Auth({ onSuccess }: AuthProps) {
             ]}
             onPress={handleGoogleSignIn}
             disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel="Continue with Google"
+            accessibilityState={{ disabled: loading, busy: loading }}
           >
             {loading ? (
               <ActivityIndicator color="#0d1117" size="small" />
@@ -170,10 +177,14 @@ export default function Auth({ onSuccess }: AuthProps) {
               </View>
             )}
           </Pressable>
-        </View>
+          <View style={styles.offlineNote}>
+            <MaterialIcons name="cloud-off" size={16} color="#8b949e" />
+            <Text style={styles.offlineNoteText}>After you sign in once, everything works offline too.</Text>
+          </View>
+        </GlassCard>
 
         <View style={styles.footerInfo}>
-          <MaterialIcons name="lock-outline" size={14} color="#6e7681" />
+          <MaterialIcons name="lock-outline" size={14} color="#8b949e" />
           <Text style={styles.footerNote}>
             Secured by Supabase Google OAuth Authentication
           </Text>
@@ -188,6 +199,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0b141c',
   },
+  logo: { width: 60, height: 60 },
+  offlineNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  offlineNoteText: { flexShrink: 1, color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Montserrat_400Regular' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -199,19 +213,21 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   iconBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
+    width: 96,
+    height: 96,
+    borderRadius: 32,
     backgroundColor: 'rgba(88, 166, 255, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.3)',
+    borderColor: 'rgba(88, 166, 255, 0.32)',
+    borderTopColor: 'rgba(160, 205, 255, 0.6)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
+    overflow: 'hidden',
   },
   appName: {
-    color: '#58a6ff',
-    fontSize: 32,
+    color: '#f0f6fc',
+    fontSize: 36,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,
     marginBottom: 8,
@@ -223,17 +239,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   card: {
-    backgroundColor: '#161b22',
-    borderColor: '#30363d',
-    borderWidth: 1,
-    borderRadius: 24,
     padding: 24,
     gap: 16,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
   },
   welcomeTitle: {
     color: '#f0f6fc',
@@ -270,8 +278,8 @@ const styles = StyleSheet.create({
   googleButton: {
     width: '100%',
     backgroundColor: '#ffffff',
-    height: 52,
-    borderRadius: 14,
+    height: 56,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
@@ -318,7 +326,7 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   footerNote: {
-    color: '#6e7681',
+    color: '#8b949e',
     fontSize: 12,
     fontFamily: 'Montserrat_400Regular',
   },

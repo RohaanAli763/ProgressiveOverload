@@ -15,14 +15,16 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { WorkoutDay, MuscleGroup, Exercise } from './Home';
+import { GlassButton, GlassCard, GlassIconButton, GlassPressable, Sheen } from '../components/ui/Glass';
 
 interface AddWorkoutProps {
   initialWorkoutDay?: WorkoutDay | null;
   onBack: () => void;
   onSave: (day: WorkoutDay) => Promise<boolean | void> | void;
+  existingNames?: string[]; // other routines' names (the database needs them to be unique)
 }
 
-export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWorkoutProps) {
+export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existingNames = [] }: AddWorkoutProps) {
   const [name, setName] = useState(initialWorkoutDay?.name ?? '');
   const [note, setNote] = useState(initialWorkoutDay?.note ?? '');
   const [isSaving, setIsSaving] = useState(false);
@@ -194,6 +196,25 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
       return;
     }
 
+    // Saving works offline, so the database's unique names are checked here instead.
+    const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    if (existingNames.some((n) => sameName(n, name))) {
+      Alert.alert('Name taken', `You already have a routine called "${name.trim()}". Pick another name.`);
+      return;
+    }
+    const dupGroup = muscleGroups.find((mg, i) => muscleGroups.findIndex((o) => sameName(o.name, mg.name)) !== i);
+    if (dupGroup) {
+      Alert.alert('Validation Error', `Two muscle groups are called "${dupGroup.name.trim()}". Rename one.`);
+      return;
+    }
+    for (const mg of muscleGroups) {
+      const dupEx = mg.exercises.find((ex, i) => mg.exercises.findIndex((o) => sameName(o.name, ex.name)) !== i);
+      if (dupEx) {
+        Alert.alert('Validation Error', `"${mg.name.trim()}" has two exercises called "${dupEx.name.trim()}". Rename one.`);
+        return;
+      }
+    }
+
     for (const mg of muscleGroups) {
       if (!mg.name.trim()) {
         Alert.alert('Validation Error', 'Please name all muscle groups.');
@@ -228,7 +249,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
     try {
       const result = await onSave(newRoutine);
       if (result === false) {
-        Alert.alert('Save Error', 'Failed to insert row into Supabase. Please check table security policies.');
+        Alert.alert('Save Error', 'Could not save this routine. Please try again.');
         setIsSaving(false);
       }
     } catch (err: any) {
@@ -243,35 +264,17 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable
-          onPress={onBack}
-          disabled={isSaving}
-          style={({ pressed }) => [styles.backButton, (pressed || isSaving) && styles.pressed]}
-        >
-          <MaterialIcons name="arrow-back" size={24} color="#58a6ff" />
-          <Text style={styles.backButtonText}>Back</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>
-          {initialWorkoutDay ? 'Edit Workout Day' : 'New Workout Day'}
-        </Text>
-        <Pressable
+        <GlassIconButton icon="arrow-back" tone="accent" onPress={onBack} disabled={isSaving} accessibilityLabel="Back" />
+        <View style={{ flex: 1 }} />
+        <GlassButton
+          label="Save"
+          icon="check"
+          variant="primary"
+          size="sm"
           onPress={handleSave}
-          disabled={isSaving}
-          style={({ pressed }) => [
-            styles.saveButton,
-            isSaving && styles.buttonDisabled,
-            pressed && styles.pressed,
-          ]}
-        >
-          {isSaving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <MaterialIcons name="save" size={16} color="#fff" style={styles.saveIcon} />
-              <Text style={styles.saveButtonText}>Save</Text>
-            </>
-          )}
-        </Pressable>
+          loading={isSaving}
+          accessibilityLabel="Save workout day"
+        />
       </View>
 
       <ScrollView
@@ -279,8 +282,13 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
+        <Text style={styles.eyebrow}>{initialWorkoutDay ? 'Edit routine' : 'New routine'}</Text>
+        <Text style={styles.bigTitle} accessibilityRole="header">
+          {initialWorkoutDay ? 'Edit workout day' : 'New workout day'}
+        </Text>
+
         {/* Basic Info Card */}
-        <View style={styles.infoCard}>
+        <GlassCard style={styles.infoCard}>
           <View style={styles.inputContainer}>
             <Text style={styles.inputLabel}>Workout day Name</Text>
             <TextInput
@@ -288,7 +296,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
               value={name}
               onChangeText={setName}
               placeholder="e.g. Push day"
-              placeholderTextColor="#899485"
+              placeholderTextColor="#7d8590"
             />
           </View>
 
@@ -299,19 +307,21 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
               value={note}
               onChangeText={setNote}
               placeholder="Add any note for this workout day..."
-              placeholderTextColor="#899485"
+              placeholderTextColor="#7d8590"
               multiline
               numberOfLines={3}
               textAlignVertical="top"
             />
           </View>
-        </View>
+        </GlassCard>
 
         {/* Builder Header */}
         <View style={styles.builderHeader}>
           <View style={styles.builderTitleRow}>
-            <MaterialIcons name="view-list" size={22} color="#58a6ff" />
-            <Text style={styles.builderTitle}>Workout Structure</Text>
+            <View style={styles.builderIcon}>
+              <MaterialIcons name="view-list" size={18} color="#58a6ff" />
+            </View>
+            <Text style={styles.builderTitle} accessibilityRole="header">Workout structure</Text>
           </View>
           <View style={styles.groupChip}>
             <Text style={styles.groupChipText}>
@@ -322,40 +332,47 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
 
         {/* Empty State when no Muscle Groups are added */}
         {muscleGroups.length === 0 ? (
-          <Pressable
+          <GlassPressable
             onPress={openAddMgModal}
-            style={({ pressed }) => [styles.emptyState, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Workout is empty. Add a muscle group"
+            style={styles.emptyState}
           >
             <View style={styles.emptyStateCircle}>
-              <MaterialIcons name="add" size={28} color="#8b949e" />
+              <MaterialIcons name="add" size={28} color="#3fb950" />
             </View>
             <Text style={styles.emptyStateTitle}>Workout is empty</Text>
             <Text style={styles.emptyStateSubtitle}>
               Tap here to add a muscle group (like Chest or Legs) to begin building your workout structure.
             </Text>
-          </Pressable>
+          </GlassPressable>
         ) : (
           /* Muscle Groups List */
           <View style={styles.muscleGroupsList}>
             {muscleGroups.map((mg) => (
-              <View key={mg.id} style={styles.mgCard}>
+              <GlassCard key={mg.id} style={styles.mgCard}>
                 {/* Muscle Group Header */}
                 <View style={styles.mgCardHeader}>
                   <Pressable
                     onPress={() => openEditMgModal(mg)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${mg.name}, rename muscle group`}
                     style={({ pressed }) => [styles.mgTitleRow, pressed && styles.mgTitleRowPressed]}
                   >
-                    <MaterialIcons name="fitness-center" size={18} color="#8b949e" />
+                    <View style={styles.mgIcon}>
+                      <MaterialIcons name="fitness-center" size={16} color="#58a6ff" />
+                    </View>
                     <Text style={styles.mgNameText}>{mg.name}</Text>
                     <MaterialIcons name="edit" size={14} color="#8b949e" style={styles.editMgIcon} />
                   </Pressable>
-                  <Pressable
+                  <GlassIconButton
+                    icon="delete-outline"
+                    tone="clear"
+                    size={40}
+                    color="#f85149"
                     onPress={() => removeMuscleGroup(mg.id)}
-                    style={({ pressed }) => [styles.deleteGroupButton, pressed && styles.pressed]}
-                    hitSlop={8}
-                  >
-                    <MaterialIcons name="delete" size={20} color="#f85149" />
-                  </Pressable>
+                    accessibilityLabel={`Delete muscle group ${mg.name}`}
+                  />
                 </View>
 
                 {/* Exercises inside Muscle Group */}
@@ -364,6 +381,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
                     <Pressable
                       key={ex.id}
                       onPress={() => openEditExerciseModal(mg.id, ex)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${ex.name}${ex.prescription ? `, ${ex.prescription}` : ''}, edit exercise`}
                       style={({ pressed }) => [
                         styles.exerciseRow,
                         pressed && styles.exerciseRowPressed,
@@ -380,8 +399,10 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
                       </View>
                       <Pressable
                         onPress={() => removeExercise(mg.id, ex.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove exercise ${ex.name}`}
                         style={({ pressed }) => [styles.removeExButton, pressed && styles.pressed]}
-                        hitSlop={8}
+                        hitSlop={14}
                       >
                         <MaterialIcons name="close" size={18} color="#8b949e" />
                       </Pressable>
@@ -396,54 +417,48 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
                   {/* Add Exercise Button */}
                   <Pressable
                     onPress={() => openAddExerciseModal(mg.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add exercise to ${mg.name}`}
                     style={({ pressed }) => [styles.addExButton, pressed && styles.pressed]}
                   >
-                    <MaterialIcons name="add" size={18} color="#c9d1d9" />
-                    <Text style={styles.addExText}>Add Exercise</Text>
+                    <MaterialIcons name="add" size={18} color="#58a6ff" />
+                    <Text style={styles.addExText}>Add exercise</Text>
                   </Pressable>
                 </View>
-              </View>
+              </GlassCard>
             ))}
           </View>
         )}
 
         {/* Add Muscle Group Button */}
-        <Pressable
+        <GlassButton
+          label="Add muscle group"
+          icon="add-circle-outline"
+          variant="glass"
           onPress={openAddMgModal}
-          style={({ pressed }) => [styles.addMgButton, pressed && styles.pressed]}
-        >
-          <MaterialIcons name="add-circle-outline" size={20} color="#c9d1d9" />
-          <Text style={styles.addMgText}>Add Muscle Group</Text>
-        </Pressable>
+          style={styles.addMgButton}
+        />
 
         {/* Save Workout Day Button */}
-        <Pressable
+        <GlassButton
+          label="Save workout day"
+          icon="check"
+          variant="primary"
+          size="lg"
           onPress={handleSave}
-          disabled={isSaving}
-          style={({ pressed }) => [
-            styles.saveWorkoutDayButton,
-            isSaving && styles.buttonDisabled,
-            pressed && styles.pressed,
-          ]}
-        >
-          {isSaving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <MaterialIcons name="save" size={20} color="#fff" />
-              <Text style={styles.saveWorkoutDayButtonText}>Save Workout Day</Text>
-            </>
-          )}
-        </Pressable>
+          loading={isSaving}
+          style={styles.saveWorkoutDayButton}
+          textStyle={styles.bigBtnText}
+        />
       </ScrollView>
 
       {/* Saving Overlay Indicator */}
       {isSaving && (
         <View style={styles.savingOverlay}>
-          <View style={styles.savingCard}>
+          <GlassCard tone="strong" style={styles.savingCard}>
             <ActivityIndicator size="large" color="#58a6ff" />
             <Text style={styles.savingText}>Saving workout...</Text>
-          </View>
+          </GlassCard>
         </View>
       )}
 
@@ -451,7 +466,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
       <Modal
         visible={isMgModalVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setIsMgModalVisible(false)}
       >
         <KeyboardAvoidingView
@@ -462,6 +477,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
           {/* Backdrop — tap outside to close */}
           <Pressable
             style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             onPress={() => {
               Keyboard.dismiss();
               setIsMgModalVisible(false);
@@ -470,7 +487,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
 
           {/* Card — tap inside dismisses keyboard only */}
           <Pressable style={styles.modalContent} onPress={Keyboard.dismiss}>
-            <Text style={styles.modalTitle}>
+            <Sheen radius={28} />
+            <Text style={styles.modalTitle} accessibilityRole="header">
               {editingMgIdForName ? 'Rename Muscle Group' : 'Add Muscle Group'}
             </Text>
 
@@ -481,24 +499,14 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
                 value={modalMgName}
                 onChangeText={setModalMgName}
                 placeholder="e.g. Chest"
-                placeholderTextColor="#899485"
+                placeholderTextColor="#7d8590"
                 autoFocus
               />
             </View>
 
             <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => setIsMgModalVisible(false)}
-                style={({ pressed }) => [styles.modalButtonSec, pressed && styles.pressed]}
-              >
-                <Text style={styles.modalButtonSecText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={saveMuscleGroup}
-                style={({ pressed }) => [styles.modalButtonPrim, pressed && styles.pressed]}
-              >
-                <Text style={styles.modalButtonPrimText}>Done</Text>
-              </Pressable>
+              <GlassButton label="Cancel" variant="glass" onPress={() => setIsMgModalVisible(false)} style={styles.modalBtn} />
+              <GlassButton label="Done" icon="check" variant="primary" onPress={saveMuscleGroup} style={styles.modalBtn} />
             </View>
           </Pressable>
         </KeyboardAvoidingView>
@@ -508,7 +516,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
       <Modal
         visible={isExModalVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setIsExModalVisible(false)}
       >
         <KeyboardAvoidingView
@@ -519,6 +527,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
           {/* Backdrop — tap outside to close */}
           <Pressable
             style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             onPress={() => {
               Keyboard.dismiss();
               setIsExModalVisible(false);
@@ -527,7 +537,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
 
           {/* Card — tap inside dismisses keyboard only */}
           <Pressable style={styles.modalContent} onPress={Keyboard.dismiss}>
-            <Text style={styles.modalTitle}>
+            <Sheen radius={28} />
+            <Text style={styles.modalTitle} accessibilityRole="header">
               {editingExId
                 ? editingMg
                   ? `Edit Exercise for ${editingMg.name}`
@@ -544,7 +555,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
                 value={modalExName}
                 onChangeText={setModalExName}
                 placeholder="e.g. Barbell Bench Press"
-                placeholderTextColor="#899485"
+                placeholderTextColor="#7d8590"
                 autoFocus
               />
             </View>
@@ -556,7 +567,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
                 value={modalExPresc}
                 onChangeText={setModalExPresc}
                 placeholder="Add a note for this exercise"
-                placeholderTextColor="#899485"
+                placeholderTextColor="#7d8590"
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
@@ -571,18 +582,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
             </View>
 
             <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => setIsExModalVisible(false)}
-                style={({ pressed }) => [styles.modalButtonSec, pressed && styles.pressed]}
-              >
-                <Text style={styles.modalButtonSecText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={saveExercise}
-                style={({ pressed }) => [styles.modalButtonPrim, pressed && styles.pressed]}
-              >
-                <Text style={styles.modalButtonPrimText}>Done</Text>
-              </Pressable>
+              <GlassButton label="Cancel" variant="glass" onPress={() => setIsExModalVisible(false)} style={styles.modalBtn} />
+              <GlassButton label="Done" icon="check" variant="primary" onPress={saveExercise} style={styles.modalBtn} />
             </View>
           </Pressable>
         </KeyboardAvoidingView>
@@ -594,95 +595,81 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave }: AddWor
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0b141c',
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2d363e',
-    backgroundColor: '#0b141c',
-    height: 60,
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-  },
-  backButtonText: {
-    color: '#58a6ff',
-    fontSize: 14,
-    fontFamily: 'Montserrat_700Bold',
+    gap: 10,
   },
   headerTitle: {
-    color: '#dae3ee',
+    flex: 1,
+    color: '#f0f6fc',
     fontSize: 16,
-    fontFamily: 'Montserrat_700Bold',
-  },
-  saveButton: {
-    backgroundColor: '#238636',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.1)',
-    gap: 6,
-  },
-  saveIcon: {
-    marginRight: -2,
-  },
-  saveButtonText: {
-    color: '#fff',
-    fontSize: 12,
-    fontFamily: 'Montserrat_700Bold',
+    fontFamily: 'Montserrat_800ExtraBold',
+    textAlign: 'center',
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 40,
+    paddingTop: 12,
+    paddingBottom: 48,
+  },
+  eyebrow: {
+    color: '#8b949e',
+    fontSize: 11,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    marginLeft: 4,
+  },
+  bigTitle: {
+    color: '#f0f6fc',
+    fontSize: 32,
+    lineHeight: 38,
+    fontFamily: 'Montserrat_900Black',
+    letterSpacing: -0.8,
+    marginBottom: 16,
+    marginLeft: 4,
   },
   infoCard: {
-    backgroundColor: '#21262d',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 8,
-    padding: 12,
-    gap: 12,
-    marginBottom: 20,
+    padding: 16,
+    gap: 14,
+    marginBottom: 24,
   },
   inputContainer: {
-    gap: 5,
+    gap: 6,
   },
   inputLabel: {
-    color: '#becaba',
-    fontSize: 11,
-    fontFamily: 'Montserrat_700Bold',
-    letterSpacing: 0.5,
+    color: '#8b949e',
+    fontSize: 10,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    marginLeft: 4,
   },
   textInput: {
-    backgroundColor: '#0d1117',
+    backgroundColor: 'rgba(1, 4, 9, 0.40)',
     borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    color: '#c9d1d9',
-    fontSize: 13,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 48,
+    color: '#f0f6fc',
+    fontSize: 15,
     fontFamily: 'Montserrat_400Regular',
   },
   textArea: {
-    height: 84,
+    height: 88,
     textAlignVertical: 'top',
   },
   modalTextArea: {
-    height: 75,
-    paddingTop: 8,
+    height: 80,
+    paddingTop: 10,
     textAlignVertical: 'top',
   },
   builderHeader: {
@@ -690,23 +677,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
+    paddingHorizontal: 4,
   },
   builderTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+  builderIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
   },
   builderTitle: {
-    color: '#58a6ff',
-    fontSize: 16,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 18,
+    fontFamily: 'Montserrat_800ExtraBold',
   },
   groupChip: {
-    backgroundColor: '#161b22',
+    backgroundColor: 'rgba(240, 246, 252, 0.06)',
     borderWidth: 1,
-    borderColor: '#30363d',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 9999,
   },
   groupChipText: {
@@ -715,105 +711,105 @@ const styles = StyleSheet.create({
     fontFamily: 'Montserrat_700Bold',
   },
   emptyState: {
-    backgroundColor: '#161b22',
-    borderWidth: 1,
-    borderColor: '#30363d',
     borderStyle: 'dashed',
-    borderRadius: 8,
-    paddingVertical: 24,
+    paddingVertical: 28,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   emptyStateCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#1d2630',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(46, 160, 67, 0.16)',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'rgba(63, 185, 80, 0.4)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   emptyStateTitle: {
-    color: '#dae3ee',
-    fontSize: 15,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 16,
+    fontFamily: 'Montserrat_800ExtraBold',
     marginBottom: 6,
   },
   emptyStateSubtitle: {
     color: '#8b949e',
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: 'Montserrat_400Regular',
     textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
+    lineHeight: 19,
+    maxWidth: 290,
   },
   muscleGroupsList: {
-    gap: 24,
+    gap: 14,
   },
   mgCard: {
-    backgroundColor: '#21262d',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 8,
     overflow: 'hidden',
   },
   mgCardHeader: {
-    backgroundColor: '#161b22',
-    borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(240, 246, 252, 0.07)',
   },
   mgTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    gap: 12,
-    paddingVertical: 4,
+    gap: 10,
+    minHeight: 48,
   },
   mgTitleRowPressed: {
     opacity: 0.7,
   },
+  mgIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+  },
   mgNameText: {
-    color: '#dae3ee',
-    fontSize: 16,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#f0f6fc',
+    fontSize: 17,
+    fontFamily: 'Montserrat_800ExtraBold',
   },
   editMgIcon: {
     marginLeft: 2,
-    opacity: 0.6,
-  },
-  deleteGroupButton: {
-    padding: 4,
+    opacity: 0.7,
   },
   exercisesList: {
-    padding: 16,
+    padding: 12,
     gap: 8,
   },
   exerciseRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 56,
     paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
-    borderRadius: 4,
+    paddingLeft: 10,
+    paddingRight: 4,
+    borderRadius: 16,
+    backgroundColor: 'rgba(1, 4, 9, 0.30)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 246, 252, 0.07)',
   },
   exerciseRowPressed: {
-    backgroundColor: '#161b22',
+    backgroundColor: 'rgba(88, 166, 255, 0.10)',
   },
   exLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
     marginRight: 8,
   },
@@ -822,8 +818,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   exName: {
-    color: '#dae3ee',
-    fontSize: 14,
+    color: '#f0f6fc',
+    fontSize: 15,
     fontFamily: 'Montserrat_700Bold',
   },
   exPresc: {
@@ -833,7 +829,11 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   removeExButton: {
-    padding: 2,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addExHint: {
     color: '#8b949e',
@@ -843,113 +843,92 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   addExButton: {
-    backgroundColor: 'transparent',
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: 'rgba(88, 166, 255, 0.12)',
     borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#30363d',
-    borderRadius: 4,
-    paddingVertical: 10,
+    borderColor: 'rgba(88, 166, 255, 0.30)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 8,
+    gap: 6,
+    marginTop: 4,
   },
   addExText: {
-    color: '#c9d1d9',
-    fontSize: 12,
+    color: '#58a6ff',
+    fontSize: 13,
     fontFamily: 'Montserrat_700Bold',
   },
   addMgButton: {
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 4,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
     marginTop: 16,
-  },
-  addMgText: {
-    color: '#c9d1d9',
-    fontSize: 12,
-    fontFamily: 'Montserrat_700Bold',
+    borderStyle: 'dashed',
   },
   saveWorkoutDayButton: {
-    backgroundColor: '#238636',
-    borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.1)',
-    borderRadius: 6,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
     marginTop: 24,
   },
-  saveWorkoutDayButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: 'Montserrat_700Bold',
-  },
+  bigBtnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.5 },
   pressed: {
     opacity: 0.75,
   },
-  // Modal Styles
+  // Modal Styles (bottom sheets, in thumb reach)
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
+    backgroundColor: 'rgba(1, 4, 9, 0.62)',
+    justifyContent: 'flex-end',
   },
   modalContent: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: '#21262d',
+    marginHorizontal: 8,
+    marginBottom: 8,
+    backgroundColor: 'rgba(16, 23, 31, 0.97)',
     borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 8,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderTopColor: 'rgba(240, 246, 252, 0.20)',
+    borderRadius: 28,
     padding: 20,
     gap: 16,
+    overflow: 'hidden',
   },
   modalTitle: {
-    color: '#dae3ee',
-    fontSize: 18,
-    fontFamily: 'Montserrat_700Bold',
-    marginBottom: 4,
+    color: '#f0f6fc',
+    fontSize: 20,
+    fontFamily: 'Montserrat_900Black',
+    letterSpacing: -0.2,
   },
   modalInputGroup: {
     gap: 6,
   },
   modalLabel: {
-    color: '#becaba',
-    fontSize: 12,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#8b949e',
+    fontSize: 10,
+    fontFamily: 'Montserrat_800ExtraBold',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    marginLeft: 4,
   },
   modalInput: {
-    backgroundColor: '#0d1117',
+    backgroundColor: 'rgba(1, 4, 9, 0.40)',
     borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    color: '#c9d1d9',
-    fontSize: 14,
+    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 48,
+    color: '#f0f6fc',
+    fontSize: 15,
     fontFamily: 'Montserrat_400Regular',
   },
   modalHintContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#161b22',
+    backgroundColor: 'rgba(240, 246, 252, 0.04)',
     borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 6,
+    borderColor: 'rgba(240, 246, 252, 0.08)',
+    borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginTop: 2,
   },
   modalHintText: {
     color: '#8b949e',
@@ -960,38 +939,10 @@ const styles = StyleSheet.create({
   },
   modalActions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-    marginTop: 8,
+    gap: 10,
+    marginTop: 4,
   },
-  modalButtonSec: {
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  modalButtonSecText: {
-    color: '#c9d1d9',
-    fontSize: 12,
-    fontFamily: 'Montserrat_700Bold',
-  },
-  modalButtonPrim: {
-    backgroundColor: '#238636',
-    borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.1)',
-    borderRadius: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  modalButtonPrimText: {
-    color: '#fff',
-    fontSize: 12,
-    fontFamily: 'Montserrat_700Bold',
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
+  modalBtn: { flex: 1 },
   savingOverlay: {
     position: 'absolute',
     top: 0,
@@ -1004,17 +955,9 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   savingCard: {
-    backgroundColor: '#161b22',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     gap: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
   },
   savingText: {
     color: '#f0f6fc',

@@ -28,10 +28,10 @@ There is no format script. After changes run `npx tsc --noEmit` (not scripted in
 
 - There is no navigation library. `app/Main.tsx` holds all top-level state and conditionally renders full-screen overlays (`WorkoutDetail`, `AddWorkout`) with `useState`. There is no back stack and no Android back-button handling. State is plain `useState` and prop drilling.
 - Shared types (`WorkoutDay`, `MuscleGroup`, `Exercise`, `ExerciseSet`) are exported from `app/screens/Home.tsx` and imported elsewhere.
-- All Supabase access goes through `app/services/workoutService.ts`.
-- Locally created items have prefixed ids (`new-` sets, `mg-` muscle groups, `ex-` exercises). `updateWorkoutDay` and `saveExerciseSets` use those prefixes to decide insert vs update, so keep them.
+- All Supabase access goes through `app/services/workoutService.ts`, but screens never call its write functions directly: every write goes through `app/services/offlineSync.ts` (`saveSet`/`deleteSet`, `saveDay`/`deleteDay`), which queues on the phone and syncs in order (offline-first). The caller updates its own state first. Offline-capable reads: `refreshWorkoutDays`, `getSetLogs`, `getImprovements`.
+- Locally created items have prefixed ids (`wd-` days, `mg-` muscle groups, `ex-` exercises, `new-` sets). Keep them: the offline queue maps phone ids to UUIDs it picks (`ids` / `resolveId`), and routines sync via `syncWorkoutDay` (upsert by id). The pure queue logic is `app/lib/offlineQueue.ts`.
 - The "previous" weight x reps is stored as a text string in `exercise_sets.notes`; the client copies old values into it on save.
-- `saveWorkoutDay` logs errors and continues instead of rolling back. Unique constraints: `workout_days (user_id, name)`, `muscle_groups (workout_day_id, name)`, `exercises (muscle_group_id, name)`, `exercise_sets (exercise_id, set_number)`.
+- `saveWorkoutDay`/`updateWorkoutDay` (now unused, replaced by `syncWorkoutDay`) log errors and continue instead of rolling back. Unique names are checked on the phone in `AddWorkout` because saving no longer waits for the server. Unique constraints: `workout_days (user_id, name)`, `muscle_groups (workout_day_id, name)`, `exercises (muscle_group_id, name)`, `exercise_sets (exercise_id, set_number)`.
 
 ## "Commits" (progressive overload) logic
 
@@ -42,7 +42,8 @@ There is no format script. After changes run `npx tsc --noEmit` (not scripted in
 ## Style
 
 - Function components with hooks. Default export per screen, named exports for services. Screens are PascalCase files, services are camelCase.
-- Styling is `StyleSheet.create` at the bottom of each file with hardcoded hex colors. There is no theme module. The UI is dark only (GitHub-like palette: bg `#0b141c`, tab bar `#0f1720`, border `#30363d`, text `#c9d1d9`, muted `#8b949e`, accent `#58a6ff`, action green `#238636`). Reuse these values rather than inventing new ones.
+- Styling is `StyleSheet.create` at the bottom of each file. The UI is dark only, in a "liquid glass" style: translucent panels with a light top edge over soft glows, rounded corners, pill buttons. Palette: bg `#0b141c`, text `#c9d1d9`/`#f0f6fc`, muted `#8b949e`, accent `#58a6ff`, action green `#238636`. Build with the shared components in `app/components/ui/` (`GlassCard`, `GlassPressable`, `GlassButton`, `GlassIconButton`, `GlassChip`, `GlassSheet`, `AppBackground`) and the tokens in `app/theme/glass.ts` rather than inventing new values. They handle high contrast (solid panels) themselves. Real blur is only for floating chrome. Tab screens pad their bottom with `TAB_SCREEN_BOTTOM_PADDING`.
+- Animated values: `useState(() => new Animated.Value(x))`, not `useRef(...).current` (lint rule `react-hooks/refs`).
 - Fonts are Montserrat via `fontFamily` strings (`Montserrat_400Regular`, `_700Bold`, `_800ExtraBold`, `_900Black`). Headings are uppercase with letterSpacing. Icons come from MaterialIcons.
-- Pressables use `style={({pressed}) => [..., pressed && styles.pressed]}` (opacity 0.75).
+- Pressables use `style={({pressed}) => [..., pressed && styles.pressed]}` (opacity 0.75, optionally a slight scale).
 - Services catch errors, `console.error` with a `[Supabase]` prefix and return fallbacks (`[]`, `false`). Screens show user-facing errors with `Alert.alert`.
