@@ -165,12 +165,12 @@ export default function NumberWheel({
           <>
             <LinearGradient
               pointerEvents="none"
-              colors={['rgba(9, 14, 20, 0.95)', 'rgba(9, 14, 20, 0)']}
+              colors={['rgba(0, 0, 0, 0.95)', 'rgba(0, 0, 0, 0)']}
               style={[styles.fade, { top: 0 }]}
             />
             <LinearGradient
               pointerEvents="none"
-              colors={['rgba(9, 14, 20, 0)', 'rgba(9, 14, 20, 0.95)']}
+              colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.95)']}
               style={[styles.fade, { bottom: 0 }]}
             />
           </>
@@ -202,7 +202,7 @@ export default function NumberWheel({
 const styles = StyleSheet.create({
   root: { flex: 1, gap: 8 },
   label: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 10,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.4,
@@ -212,8 +212,8 @@ const styles = StyleSheet.create({
     height: ITEM_H * VISIBLE,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#2c3138',
-    backgroundColor: '#090e14',
+    borderColor: 'transparent',
+    backgroundColor: '#000000',
     overflow: 'hidden',
   },
   band: {
@@ -223,15 +223,15 @@ const styles = StyleSheet.create({
     top: PAD,
     height: ITEM_H,
     borderRadius: 16,
-    backgroundColor: '#213145',
+    backgroundColor: '#192d42',
     borderWidth: 1,
-    borderColor: '#345a85',
+    borderColor: '#144b83',
   },
   fade: { position: 'absolute', left: 0, right: 0, height: PAD * 0.9 },
   content: { paddingVertical: PAD },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
-  itemText: { color: '#8b949e', fontSize: 18, fontFamily: 'Montserrat_700Bold' },
-  itemTextSelected: { color: '#f0f6fc', fontSize: 28, fontFamily: 'Montserrat_900Black' },
+  itemText: { color: '#98989f', fontSize: 18, fontFamily: 'Montserrat_700Bold' },
+  itemTextSelected: { color: '#ffffff', fontSize: 28, fontFamily: 'Montserrat_900Black' },
   typeOverlay: {
     position: 'absolute',
     left: 0,
@@ -245,9 +245,9 @@ const styles = StyleSheet.create({
     height: ITEM_H - 4,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#58a6ff',
-    backgroundColor: '#161b22',
-    color: '#c9d1d9',
+    borderColor: 'transparent',
+    backgroundColor: '#1c1c1e',
+    color: '#e5e5ea',
     fontSize: 24,
     fontFamily: 'Montserrat_800ExtraBold',
     textAlign: 'center',
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
   wheel: { backgroundColor: '#000000', borderColor: '#d0d7de' },
-  band: { borderColor: '#79c0ff', backgroundColor: '#28394a' },
+  band: { borderColor: '#79c0ff', backgroundColor: '#182533' },
   muted: { color: '#d0d7de' },
   selected: { color: '#ffffff' },
 });

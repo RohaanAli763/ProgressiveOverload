@@ -54,7 +54,7 @@ export default function ProgressOverview({ logs }: { logs: SetLog[] }) {
             value={query}
             onChangeText={setQuery}
             placeholder="Search exercises"
-            placeholderTextColor="#7d8590"
+            placeholderTextColor="#8e8e93"
             style={styles.searchInput}
             accessibilityLabel="Search exercises"
             returnKeyType="search"
@@ -131,9 +131,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: radii.pill,
-    backgroundColor: '#161b22',
+    backgroundColor: '#1c1c1e',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
   },
   searchInput: { flex: 1, color: colors.textStrong, fontSize: 15, fontFamily: 'Inter_400Regular', paddingVertical: 10 },
   sortRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -142,11 +142,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: '#161b22',
+    backgroundColor: '#1c1c1e',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
   },
-  sortChipOn: { backgroundColor: glass.accentFill, borderColor: glass.accentBorder },
+  sortChipOn: { backgroundColor: glass.accentFill, borderColor: 'transparent'},
   sortText: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
   sortTextOn: { color: colors.accent, fontFamily: fonts.extraBold },
   card: { paddingHorizontal: 16, paddingVertical: 4 },
@@ -162,21 +162,21 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#252a31',
+    borderTopColor: '#2c2c2d',
   },
   rowMain: { flex: 1, gap: 4 },
-  rowName: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  rowTrend: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  rowName: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  rowTrend: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   bestPill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: '#1e2c3d',
+    backgroundColor: '#1a2939',
     borderWidth: 1,
-    borderColor: '#2a4564',
+    borderColor: 'transparent',
   },
-  rowBest: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold' },
-  emptyText: { color: '#c9d1d9', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  emptySub: { color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  rowBest: { color: '#409cff', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold' },
+  emptyText: { color: '#e5e5ea', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  emptySub: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   pressed: { opacity: 0.75 },
 });

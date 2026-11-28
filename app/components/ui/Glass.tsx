@@ -166,7 +166,7 @@ export function GlassButton({
       : variant === 'accent'
         ? isHc ? { backgroundColor: '#000000', borderColor: '#79c0ff' } : { backgroundColor: glass.accentFill, borderColor: glass.accentBorder }
         : variant === 'danger'
-          ? isHc ? { backgroundColor: '#8e1519', borderColor: '#ffffff' } : { backgroundColor: '#da3633', borderColor: '#f85149' }
+          ? isHc ? { backgroundColor: '#8e1519', borderColor: '#ffffff' } : { backgroundColor: '#d70015', borderColor: 'transparent' }
           : isHc ? { backgroundColor: '#000000', borderColor: '#d0d7de' } : { backgroundColor: glass.fillSubtle, borderColor: glass.border };
 
   return (
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
   },
   btnPrimary: {
     backgroundColor: colors.action,
-    borderColor: '#2d723b',
+    borderColor: 'transparent',
   },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnText: { fontFamily: fonts.bold, letterSpacing: 0.4 },
@@ -356,5 +356,5 @@ const styles = StyleSheet.create({
 
 // High contrast: solid black panels with a light border (no transparency).
 const hc = StyleSheet.create({
-  panel: { backgroundColor: '#0d1117', borderColor: '#d0d7de', borderTopColor: '#d0d7de' },
+  panel: { backgroundColor: '#121214', borderColor: '#d0d7de', borderTopColor: '#d0d7de' },
 });

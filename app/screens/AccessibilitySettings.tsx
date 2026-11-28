@@ -93,7 +93,7 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 style={({ pressed }) => [styles.row, i > 0 && styles.rowBorder, pressed && styles.rowPressed]}
               >
                 <View style={styles.rowIcon}>
-                  <MaterialIcons name={t.icon} size={20} color="#58a6ff" />
+                  <MaterialIcons name={t.icon} size={20} color="#409cff" />
                 </View>
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>{t.title}</Text>
@@ -103,8 +103,8 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
                   <Switch
                     value={prefs[t.key]}
-                    trackColor={{ false: '#30363d', true: '#238636' }}
-                    thumbColor={prefs[t.key] ? '#ffffff' : '#8b949e'}
+                    trackColor={{ false: '#38383a', true: '#228639' }}
+                    thumbColor={prefs[t.key] ? '#ffffff' : '#98989f'}
                   />
                 </View>
               </Pressable>
@@ -143,7 +143,7 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
               accessibilityRole="button"
               style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}
             >
-              <MaterialIcons name="text-fields" size={20} color="#58a6ff" />
+              <MaterialIcons name="text-fields" size={20} color="#409cff" />
               <Text style={styles.linkText}>Open phone display settings</Text>
             </Pressable>
           </GlassCard>
@@ -154,23 +154,23 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b141c' },
+  root: { flex: 1, backgroundColor: '#000000' },
   header: {
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 4,
   },
   content: { padding: 16, gap: 12 },
-  eyebrow: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, textTransform: 'uppercase' },
-  title: { color: '#f0f6fc', fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8, marginBottom: 4 },
-  sectionTitle: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 10, marginLeft: 4 },
+  eyebrow: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, textTransform: 'uppercase' },
+  title: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8, marginBottom: 4 },
+  sectionTitle: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 10, marginLeft: 4 },
   card: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     gap: 10,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: '#252a31' },
+  rowBorder: { borderTopWidth: 1, borderTopColor: '#2c2c2d' },
   rowPressed: { opacity: 0.75 },
   rowIcon: {
     width: 38,
@@ -178,20 +178,20 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
   },
   rowText: { flex: 1, gap: 4 },
-  rowTitle: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  rowDetail: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  rowTitle: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  rowDetail: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   segment: {
     flexDirection: 'row',
     gap: 4,
     padding: 4,
     marginBottom: 6,
     borderRadius: 999,
-    backgroundColor: '#0d1117',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: '#272d33',
+    borderColor: 'transparent',
   },
   segBtn: {
     flex: 1,
@@ -202,9 +202,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segBtnActive: { backgroundColor: '#22344a', borderColor: '#376090' },
-  segText: { color: '#8b949e', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  segTextActive: { color: '#58a6ff' },
+  segBtnActive: { backgroundColor: '#192f47', borderColor: 'transparent'},
+  segText: { color: '#98989f', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  segTextActive: { color: '#409cff' },
   linkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -214,9 +214,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#2d4c6f',
-    backgroundColor: '#1d2938',
+    borderColor: 'transparent',
+    backgroundColor: '#1a2635',
   },
-  linkText: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  linkText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   pressed: { opacity: 0.75 },
 });

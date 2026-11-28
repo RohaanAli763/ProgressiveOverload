@@ -38,7 +38,7 @@ export default function OverflowMenu({
         hitSlop={4}
         style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
       >
-        <MaterialIcons name="more-horiz" size={22} color={hc ? '#ffffff' : '#8b949e'} />
+        <MaterialIcons name="more-horiz" size={22} color={hc ? '#ffffff' : '#98989f'} />
       </Pressable>
 
       <GlassSheet visible={open} onClose={() => setOpen(false)} title={title} closeLabel="Close menu">
@@ -54,12 +54,12 @@ export default function OverflowMenu({
               style={({ pressed }) => [styles.item, hc && hcStyles.item, pressed && styles.itemPressed]}
             >
               <View style={[styles.iconWrap, item.destructive && styles.iconWrapDanger, hc && hcStyles.iconWrap]}>
-                <MaterialIcons name={item.icon} size={20} color={item.destructive ? '#f85149' : hc ? '#79c0ff' : '#58a6ff'} />
+                <MaterialIcons name={item.icon} size={20} color={item.destructive ? '#ff453a' : hc ? '#79c0ff' : '#409cff'} />
               </View>
               <Text style={[styles.itemText, hc && hcStyles.text, item.destructive && styles.itemTextDestructive]}>
                 {item.label}
               </Text>
-              <MaterialIcons name="chevron-right" size={20} color={hc ? '#d0d7de' : '#8b949e'} />
+              <MaterialIcons name="chevron-right" size={20} color={hc ? '#d0d7de' : '#98989f'} />
             </Pressable>
           ))}
         </View>
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#21262d',
+    backgroundColor: '#2c2c2e',
   },
   list: { gap: 8 },
   item: {
@@ -86,22 +86,22 @@ const styles = StyleSheet.create({
     minHeight: 60,
     paddingHorizontal: 12,
     borderRadius: 18,
-    backgroundColor: '#21262d',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: '#272d33',
+    borderColor: 'transparent',
   },
-  itemPressed: { backgroundColor: '#1e2c3d' },
+  itemPressed: { backgroundColor: '#1a2939' },
   iconWrap: {
     width: 38,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
   },
-  iconWrapDanger: { backgroundColor: '#362327' },
-  itemText: { flex: 1, color: '#f0f6fc', fontSize: 16, fontFamily: 'Montserrat_700Bold' },
-  itemTextDestructive: { color: '#f85149' },
+  iconWrapDanger: { backgroundColor: '#3c2222' },
+  itemText: { flex: 1, color: '#ffffff', fontSize: 16, fontFamily: 'Montserrat_700Bold' },
+  itemTextDestructive: { color: '#ff453a' },
   cancel: { marginTop: 12 },
   pressed: { opacity: 0.75 },
 });

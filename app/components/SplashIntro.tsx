@@ -74,23 +74,23 @@ export default function SplashIntro({ reduceMotion, onDone }: { reduceMotion: bo
 const LOGO = 180; // must match imageWidth of the expo-splash-screen plugin in app.json
 
 const styles = StyleSheet.create({
-  root: { backgroundColor: '#0b141c', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
+  root: { backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
   center: { width: LOGO, height: LOGO, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     width: 136,
     height: 136,
     borderRadius: 44,
-    backgroundColor: '#1e2c3d',
+    backgroundColor: '#1a2939',
     borderWidth: 1,
-    borderColor: '#2b4769',
+    borderColor: '#163d66',
   },
   logo: { width: LOGO, height: LOGO },
   name: {
     position: 'absolute',
     top: '50%',
     marginTop: 92,
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 30,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,

@@ -257,7 +257,7 @@ export default function Main({ session }: MainProps) {
   if (selectedWorkoutDay) {
     return (
       <View style={[styles.safeArea, hc && hcStyles.bg]}>
-        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
         <AppBackground variant="calm" />
         <WorkoutDetail
           day={selectedWorkoutDay}
@@ -271,7 +271,7 @@ export default function Main({ session }: MainProps) {
   if (screenKey === 'addWorkout') {
     return (
       <View style={[styles.safeArea, hc && hcStyles.bg]}>
-        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
         <AppBackground variant="calm" />
         <KeyboardAvoidingView
           style={styles.keyboardAvoidingView}
@@ -293,7 +293,7 @@ export default function Main({ session }: MainProps) {
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
-      <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+      <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
       <KeyboardAvoidingView
         style={styles.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -373,7 +373,7 @@ export default function Main({ session }: MainProps) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#0b141c' },
+  safeArea: { flex: 1, backgroundColor: '#000000' },
   keyboardAvoidingView: { flex: 1 },
   target: { flex: 1 },
   screen: {
@@ -394,13 +394,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
     borderWidth: 1,
-    borderColor: '#2d4c6f',
+    borderColor: 'transparent',
   },
   brandLogo: { width: 26, height: 26 },
   appLabel: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: -0.2,
@@ -412,14 +412,14 @@ const styles = StyleSheet.create({
   },
   hero: { paddingTop: 22, paddingBottom: 14, gap: 6 },
   eyebrow: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   title: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 34,
     lineHeight: 40,
     fontFamily: 'Montserrat_900Black',

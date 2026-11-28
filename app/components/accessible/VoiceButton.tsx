@@ -73,7 +73,7 @@ export default function VoiceButton({
           pressed && styles.pressed,
         ]}
       >
-        <MaterialIcons name={listening ? 'stop' : 'mic'} size={24} color={listening ? '#ffffff' : '#58a6ff'} />
+        <MaterialIcons name={listening ? 'stop' : 'mic'} size={24} color={listening ? '#ffffff' : '#409cff'} />
         <Text style={[styles.btnText, listening && styles.btnTextListening]} numberOfLines={1}>
           {listening ? 'LISTENING… TAP TO STOP' : 'SAY IT'}
         </Text>
@@ -95,18 +95,18 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET + 4,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#345a85',
-    backgroundColor: '#1d2938',
+    borderColor: 'transparent',
+    backgroundColor: '#1a2635',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  btnHC: { backgroundColor: '#000000', borderColor: '#79c0ff' },
-  btnListening: { backgroundColor: '#da3633', borderColor: '#f85149' },
-  btnText: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
+  btnHC: { backgroundColor: '#000000', borderColor: 'transparent'},
+  btnListening: { backgroundColor: '#d70015', borderColor: 'transparent'},
+  btnText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
   btnTextListening: { color: '#ffffff' },
-  message: { color: '#8b949e', fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 19 },
+  message: { color: '#98989f', fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 19 },
   messageHC: { color: '#d0d7de' },
   pressed: { opacity: 0.75 },
 });

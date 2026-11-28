@@ -59,7 +59,7 @@ export default function Home({
         {workoutDays.length === 0 && (
           <GlassCard style={styles.emptyCard}>
             <View style={[styles.emptyIcon, hc && hcStyles.iconBubble]}>
-              <MaterialIcons name="fitness-center" size={30} color={hc ? '#79c0ff' : '#58a6ff'} />
+              <MaterialIcons name="fitness-center" size={30} color={hc ? '#79c0ff' : '#409cff'} />
             </View>
             <Text style={[styles.emptyTitle, hc && hcStyles.text]}>No routines yet</Text>
             <Text style={[styles.emptyText, hc && hcStyles.muted]}>
@@ -91,7 +91,7 @@ export default function Home({
             >
               <View style={styles.cardHeader}>
                 <View style={[styles.iconBubble, hc && hcStyles.iconBubble]} importantForAccessibility="no-hide-descendants">
-                  <MaterialIcons name={item.icon} size={22} color={hc ? '#79c0ff' : '#58a6ff'} />
+                  <MaterialIcons name={item.icon} size={22} color={hc ? '#79c0ff' : '#409cff'} />
                 </View>
                 <View style={styles.cardCopy}>
                   <Text style={[styles.cardTitle, hc && hcStyles.text]} numberOfLines={2}>
@@ -106,7 +106,7 @@ export default function Home({
                   icon="delete-outline"
                   size={40}
                   tone="clear"
-                  color={hc ? '#ffffff' : '#8b949e'}
+                  color={hc ? '#ffffff' : '#98989f'}
                   accessibilityLabel={`Delete ${item.name}`}
                   onPress={() => onRemoveDay(item.id)}
                 />
@@ -122,7 +122,7 @@ export default function Home({
               <View style={styles.cardFooter} importantForAccessibility="no-hide-descendants">
                 <Text style={[styles.startText, hc && { color: '#79c0ff' }]}>Open workout</Text>
                 <View style={[styles.startArrow, hc && hcStyles.iconBubble]}>
-                  <MaterialIcons name="arrow-forward" size={16} color={hc ? '#79c0ff' : '#58a6ff'} />
+                  <MaterialIcons name="arrow-forward" size={16} color={hc ? '#79c0ff' : '#409cff'} />
                 </View>
               </View>
             </GlassPressable>
@@ -137,7 +137,7 @@ export default function Home({
             style={styles.createCard}
           >
             <View style={[styles.createInner, hc && hcStyles.iconBubble]}>
-              <MaterialIcons name="add" size={24} color={hc ? '#ffffff' : '#3fb950'} />
+              <MaterialIcons name="add" size={24} color={hc ? '#ffffff' : '#30d158'} />
             </View>
             <View style={styles.cardCopy}>
               <Text style={[styles.createTitle, hc && hcStyles.text]}>Create workout day</Text>
@@ -164,20 +164,20 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   cardCopy: { flex: 1, gap: 4 },
   cardTitle: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 20,
     lineHeight: 25,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: -0.2,
   },
-  cardMeta: { color: '#8b949e', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  cardMeta: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   iconBubble: {
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
     borderWidth: 1,
-    borderColor: '#2a4564',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -188,16 +188,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#252a31',
+    borderTopColor: '#2c2c2d',
   },
-  startText: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.3 },
+  startText: { color: '#409cff', fontSize: 13, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.3 },
   startArrow: {
     width: 30,
     height: 30,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
   },
   emptyCard: {
     alignItems: 'center',
@@ -209,16 +209,16 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
     borderWidth: 1,
-    borderColor: '#2d4c6f',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
   },
-  emptyTitle: { color: '#f0f6fc', fontSize: 20, fontFamily: 'Montserrat_800ExtraBold' },
+  emptyTitle: { color: '#ffffff', fontSize: 20, fontFamily: 'Montserrat_800ExtraBold' },
   emptyText: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
@@ -231,25 +231,25 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 16,
     borderStyle: 'dashed',
-    backgroundColor: '#0f161e',
+    backgroundColor: '#040302',
   },
   createInner: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#1a3027',
+    backgroundColor: '#1f3927',
     borderWidth: 1,
-    borderColor: '#265a34',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   createTitle: {
-    color: '#c9d1d9',
+    color: '#e5e5ea',
     fontSize: 16,
     fontFamily: 'Montserrat_700Bold',
   },
   createSubtitle: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',

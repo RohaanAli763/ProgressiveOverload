@@ -12,39 +12,39 @@ export const radii = {
 
 export const glass = {
   // panels
-  fill: '#161b22', // cards (palette.surface)
-  fillStrong: '#161b22', // sheets, menus
-  fillPressed: '#21262d',
-  fillSubtle: '#21262d', // chips, inputs on top of a panel
-  border: '#30363d', // palette.border
-  borderTop: '#30363d',
+  fill: '#1c1c1e', // cards (palette.surface)
+  fillStrong: '#1c1c1e', // sheets, menus
+  fillPressed: '#2c2c2e',
+  fillSubtle: '#2c2c2e', // chips, inputs on top of a panel
+  border: 'transparent', // borderless: cards stand out by fill (high contrast adds borders back)
+  borderTop: 'transparent', // borderless: cards stand out by fill (high contrast adds borders back)
   sheen: ['rgba(255, 255, 255, 0.10)', 'rgba(255, 255, 255, 0.025)', 'rgba(255, 255, 255, 0)'] as const,
   // tinted glass
-  accentFill: '#213145',
-  accentBorder: '#32557f',
-  actionFill: '#1a3328',
-  actionBorder: '#286237',
-  dangerFill: '#312127',
-  dangerBorder: '#703132',
-  warnFill: '#302d22',
-  warnBorder: '#745a22',
+  accentFill: '#192d42',
+  accentBorder: 'transparent', // borderless: cards stand out by fill (high contrast adds borders back)
+  actionFill: '#203d28',
+  actionBorder: 'transparent', // borderless: cards stand out by fill (high contrast adds borders back)
+  dangerFill: '#372121',
+  dangerBorder: 'transparent', // borderless: cards stand out by fill (high contrast adds borders back)
+  warnFill: '#3c2e1b',
+  warnBorder: 'transparent', // borderless: cards stand out by fill (high contrast adds borders back)
   // the green action button
-  actionGradient: ['#238636', '#238636'] as const,
-  accentGradient: ['#79b8ff', '#58a6ff'] as const,
-  scrim: 'rgba(1, 4, 9, 0.62)',
+  actionGradient: ['#228639', '#228639'] as const,
+  accentGradient: ['#409cff', '#409cff'] as const,
+  scrim: 'rgba(0, 0, 0, 0.62)',
 } as const;
 
 export const colors = {
-  bg: '#0b141c',
-  text: '#c9d1d9',
-  textStrong: '#f0f6fc',
-  muted: '#8b949e',
-  accent: '#58a6ff',
-  action: '#238636',
-  actionBright: '#3fb950',
-  danger: '#f85149',
-  warn: '#d29922',
-  gold: '#e3b341',
+  bg: '#000000',
+  text: '#e5e5ea',
+  textStrong: '#ffffff',
+  muted: '#98989f',
+  accent: '#409cff',
+  action: '#228639',
+  actionBright: '#30d158',
+  danger: '#ff453a',
+  warn: '#ff9f0a',
+  gold: '#ffd60a',
 } as const;
 
 // Montserrat (display) for headings, titles, labels and buttons; Inter (made for small screen

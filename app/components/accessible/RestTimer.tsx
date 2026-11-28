@@ -54,7 +54,7 @@ export default function RestTimer({
       <View style={[styles.bar, styles.barDone]}>
         <LinearGradient
           pointerEvents="none"
-          colors={['#238636', '#238636']}
+          colors={['#228639', '#228639']}
           style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
         />
         <MaterialIcons name="notifications-active" size={22} color="#fff" />
@@ -138,16 +138,16 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     minHeight: MIN_TOUCH_TARGET + 24,
     borderRadius: 24,
-    backgroundColor: '#111820',
+    backgroundColor: '#050505',
     borderWidth: 1,
-    borderColor: '#2c3138',
+    borderColor: 'transparent',
     overflow: 'hidden',
     marginBottom: 10,
   },
   barReversed: { flexDirection: 'row-reverse' },
   barDone: {
-    backgroundColor: '#238636',
-    borderColor: '#379947',
+    backgroundColor: '#228639',
+    borderColor: 'transparent',
     justifyContent: 'center',
     paddingHorizontal: 18,
     paddingBottom: 10,
@@ -159,39 +159,39 @@ const styles = StyleSheet.create({
     bottom: 6,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#272d33',
+    backgroundColor: '#2e2e30',
     overflow: 'hidden',
   },
   progress: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#409cff',
   },
   adjustBtn: {
     width: MIN_TOUCH_TARGET + 4,
     height: MIN_TOUCH_TARGET,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#30353c',
-    backgroundColor: '#23282f',
+    borderColor: 'transparent',
+    backgroundColor: '#2a2a2b',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  adjustText: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  adjustText: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
   center: { flex: 1, alignItems: 'center' },
-  label: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6 },
-  time: { color: '#f0f6fc', fontSize: 30, fontFamily: 'Montserrat_900Black', letterSpacing: -0.5 },
+  label: { color: '#98989f', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6 },
+  time: { color: '#ffffff', fontSize: 30, fontFamily: 'Montserrat_900Black', letterSpacing: -0.5 },
   skipBtn: {
     height: MIN_TOUCH_TARGET,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
     borderWidth: 1,
-    borderColor: '#2d4c6f',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skipText: { color: '#58a6ff', fontSize: 12, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
+  skipText: { color: '#409cff', fontSize: 12, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
   doneText: {
     flex: 1,
     color: '#fff',
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
   bar: { backgroundColor: '#000000', borderColor: '#d0d7de', borderTopColor: '#d0d7de' },
-  track: { backgroundColor: '#30363d' },
+  track: { backgroundColor: '#38383a' },
   progress: { backgroundColor: '#79c0ff' },
   adjustBtn: { backgroundColor: '#000000', borderColor: '#d0d7de' },
   skipBtn: { backgroundColor: '#000000', borderColor: '#79c0ff' },

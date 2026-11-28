@@ -78,7 +78,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <A11yProvider>
-        <StatusBar barStyle="light-content" backgroundColor="#0b141c" translucent={false} />
+        <StatusBar barStyle="light-content" backgroundColor="#000000" translucent={false} />
         <Root />
       </A11yProvider>
     </SafeAreaProvider>
@@ -88,6 +88,6 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0b141c',
+    backgroundColor: '#000000',
   },
 });

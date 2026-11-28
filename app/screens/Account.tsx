@@ -85,18 +85,18 @@ export default function Account({ session }: AccountProps) {
         style={styles.settingsRow}
       >
         <View style={styles.settingsIcon}>
-          <MaterialIcons name="accessibility-new" size={22} color="#58a6ff" />
+          <MaterialIcons name="accessibility-new" size={22} color="#409cff" />
         </View>
         <View style={styles.settingsText}>
           <Text style={styles.settingsTitle}>Accessibility</Text>
           <Text style={styles.settingsDetail}>Contrast, voice, left-handed, vibration, weight step</Text>
         </View>
-        <MaterialIcons name="chevron-right" size={22} color="#8b949e" />
+        <MaterialIcons name="chevron-right" size={22} color="#98989f" />
       </GlassPressable>
 
       <GlassCard style={styles.settingsRow} accessible accessibilityLabel={`Sync. ${online ? 'Online' : 'Offline'}. Last synced ${formatAgo(lastSyncedAt)}. ${pending} changes waiting.`}>
         <View style={[styles.settingsIcon, !online && styles.settingsIconWarn]}>
-          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? '#58a6ff' : '#d29922'} />
+          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? '#409cff' : '#ff9f0a'} />
         </View>
         <View style={styles.settingsText}>
           <Text style={styles.settingsTitle}>Sync</Text>
@@ -139,14 +139,14 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#203043',
+    backgroundColor: '#192c40',
     borderWidth: 1,
-    borderColor: '#30537a',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#58a6ff',
+    color: '#409cff',
     fontSize: 22,
     fontFamily: 'Montserrat_900Black',
   },
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emailText: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     ...typography.title,
   },
   statusBadge: {
@@ -167,16 +167,16 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#3fb950',
+    backgroundColor: '#30d158',
   },
   statusText: {
-    color: '#3fb950',
+    color: '#30d158',
     ...typography.caption,
     fontSize: 13,
   },
   divider: {
     height: 1,
-    backgroundColor: '#30363d',
+    backgroundColor: '#38383a',
   },
   infoRow: {
     flexDirection: 'row',
@@ -187,14 +187,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoLabel: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_700Bold',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   infoValue: {
-    color: '#c9d1d9',
+    color: '#e5e5ea',
     ...typography.detail,
     marginTop: 4,
   },
@@ -212,12 +212,12 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
   },
-  settingsIconWarn: { backgroundColor: '#342f22' },
+  settingsIconWarn: { backgroundColor: '#40311b' },
   settingsText: { flex: 1, gap: 4 },
-  settingsTitle: { color: '#f0f6fc', ...typography.title },
-  settingsDetail: { color: '#8b949e', ...typography.detail },
+  settingsTitle: { color: '#ffffff', ...typography.title },
+  settingsDetail: { color: '#98989f', ...typography.detail },
   signOutButton: {
     marginTop: 6,
   },

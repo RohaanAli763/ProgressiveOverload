@@ -38,7 +38,7 @@ export default function Stepper({
         accessibilityState={{ disabled: atMin }}
         style={({ pressed }) => [styles.btn, hc && hcStyles.btn, atMin && styles.disabled, pressed && styles.pressed]}
       >
-        <MaterialIcons name="remove" size={24} color={hc ? '#ffffff' : '#c9d1d9'} />
+        <MaterialIcons name="remove" size={24} color={hc ? '#ffffff' : '#e5e5ea'} />
       </Pressable>
       <Pressable
         onPress={() => press(1)}
@@ -48,7 +48,7 @@ export default function Stepper({
         accessibilityState={{ disabled: atMax }}
         style={({ pressed }) => [styles.btn, hc && hcStyles.btn, atMax && styles.disabled, pressed && styles.pressed]}
       >
-        <MaterialIcons name="add" size={24} color={hc ? '#ffffff' : '#c9d1d9'} />
+        <MaterialIcons name="add" size={24} color={hc ? '#ffffff' : '#e5e5ea'} />
       </Pressable>
     </View>
   );
@@ -61,8 +61,8 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH_TARGET + 4,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#30353c',
-    backgroundColor: '#23282f',
+    borderColor: 'transparent',
+    backgroundColor: '#2a2a2b',
     alignItems: 'center',
     justifyContent: 'center',
   },

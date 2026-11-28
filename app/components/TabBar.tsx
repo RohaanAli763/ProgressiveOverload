@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 6,
     gap: 4,
-    backgroundColor: '#0e161f',
+    backgroundColor: '#030303',
   },
   tab: {
     flex: 1,
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: glass.accentFill,
-    borderColor: '#2a4564',
+    borderColor: 'transparent',
   },
   label: {
     color: colors.muted,

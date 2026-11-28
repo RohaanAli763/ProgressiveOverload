@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     height: SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#18283e',
+    backgroundColor: '#011426',
   },
   fabHC: { backgroundColor: '#000000' },
   badge: {
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderColor: colors.bg,
   },
   badgeFailed: { backgroundColor: colors.danger },
-  badgeText: { color: '#0b141c', fontSize: 11, fontFamily: fonts.black },
+  badgeText: { color: '#000000', fontSize: 11, fontFamily: fonts.black },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -24,7 +24,7 @@ export default function SyncPill({ onPress }: { onPress?: () => void }) {
           ? `Offline · ${waiting}`
           : 'Offline · saving on this phone';
   const tone = failed > 0 ? 'danger' : online ? 'syncing' : 'offline';
-  const color = { danger: '#f85149', syncing: '#58a6ff', offline: '#d29922' }[tone];
+  const color = { danger: '#ff453a', syncing: '#409cff', offline: '#ff9f0a' }[tone];
 
   return (
     <Pressable

@@ -34,7 +34,7 @@ export default function UndoSnackbar({
 
   return (
     <View style={[styles.bar, { bottom }]}>
-      <MaterialIcons name="delete-outline" size={20} color="#c9d1d9" />
+      <MaterialIcons name="delete-outline" size={20} color="#e5e5ea" />
       <Text style={styles.text} numberOfLines={2}>
         {undo.message}
       </Text>
@@ -63,16 +63,16 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: '#1c232d',
+    backgroundColor: '#202329',
     borderWidth: 1,
-    borderColor: '#30353c',
+    borderColor: '#373739',
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-  text: { flex: 1, color: '#c9d1d9', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  text: { flex: 1, color: '#e5e5ea', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   undoBtn: {
     minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET + 24,
@@ -80,8 +80,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: '#1f2e41',
+    backgroundColor: '#192a3d',
   },
-  undoText: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
+  undoText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
   pressed: { opacity: 0.75 },
 });
