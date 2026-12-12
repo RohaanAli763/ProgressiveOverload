@@ -37,6 +37,7 @@ import Home from './screens/Home';
 import AddWorkout from './screens/AddWorkout';
 import WorkoutDetail from './screens/WorkoutDetail';
 import History from './screens/History';
+import Status from './screens/Status';
 import Account from './screens/Account';
 import TabBar from './components/TabBar';
 import SyncButton from './components/SyncButton';
@@ -47,8 +48,8 @@ import type { WorkoutDay } from './screens/Home';
 import { useSwipe } from './input/useSwipe';
 import { tabAfterSwipe } from './lib/swipe';
 
-type TabKey = 'home' | 'history' | 'account';
-const TAB_ORDER: readonly TabKey[] = ['home', 'history', 'account']; // same order as the tab bar
+type TabKey = 'home' | 'history' | 'status' | 'account';
+const TAB_ORDER: readonly TabKey[] = ['home', 'history', 'status', 'account']; // same order as the tab bar
 type ScreenKey = 'workouts' | 'addWorkout';
 
 interface MainProps {
@@ -157,11 +158,13 @@ export default function Main({ session }: MainProps) {
   const tabTitle = useMemo(() => {
     if (activeTab === 'home') return 'Your Workouts';
     if (activeTab === 'history') return 'History';
+    if (activeTab === 'status') return 'Status';
     return 'Account';
   }, [activeTab]);
 
   // Swipe sideways on the tab content to move between Workouts, History and Account.
   const tabSwipe = useSwipe({
+    enabled: activeTab !== 'status',
     onSwipeLeft: activeTab !== 'account' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
     onSwipeRight: activeTab !== 'home' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
     reduceMotion: prefs.reduceMotion,
@@ -289,7 +292,8 @@ export default function Main({ session }: MainProps) {
   }
 
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-  const eyebrow = activeTab === 'home' ? today : activeTab === 'history' ? 'Your progress' : 'Profile & settings';
+  const eyebrow = activeTab === 'home' ? today : activeTab === 'history' ? 'Your progress'
+    : activeTab === 'status' ? 'Muscle map' : 'Profile & settings';
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
@@ -342,6 +346,8 @@ export default function Main({ session }: MainProps) {
                 />
               ) : activeTab === 'history' ? (
                 <History />
+              ) : activeTab === 'status' ? (
+                <Status />
               ) : (
                 <Account session={session} />
               )}

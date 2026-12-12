@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import { Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Session } from '@supabase/supabase-js';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,6 +13,7 @@ import {
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import Main from './app/Main';
 import Auth from './app/screens/Auth';
+import Status from './app/screens/Status';
 import SplashIntro from './app/components/SplashIntro';
 import { A11yProvider, useA11y } from './app/accessibility/A11yContext';
 import { supabase } from './app/lib/supabase';
@@ -35,8 +36,11 @@ function Root() {
     Inter_600SemiBold,
   });
   const { prefs } = useA11y();
+  const preview = __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).has('status-preview');
 
   useEffect(() => {
+    if (preview) return;
     // 1. Fetch initial session (read from the phone, so this works offline)
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -58,9 +62,9 @@ function Root() {
       subscription.unsubscribe();
       clearTimeout(fallback);
     };
-  }, []);
+  }, [preview]);
 
-  const ready = !loading && (fontsLoaded || !!fontError);
+  const ready = (preview || !loading) && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
@@ -68,8 +72,9 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-      {ready ? session ? <Main session={session} /> : <Auth /> : <View style={styles.safeArea} />}
-      {showIntro && ready && <SplashIntro reduceMotion={prefs.reduceMotion} onDone={() => setShowIntro(false)} />}
+      {ready ? preview ? <View style={styles.preview}><Status /></View>
+        : session ? <Main session={session} /> : <Auth /> : <View style={styles.safeArea} />}
+      {showIntro && ready && !preview && <SplashIntro reduceMotion={prefs.reduceMotion} onDone={() => setShowIntro(false)} />}
     </SafeAreaView>
   );
 }
@@ -86,6 +91,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  preview: { flex: 1, padding: 16 },
   safeArea: {
     flex: 1,
     backgroundColor: '#000000',

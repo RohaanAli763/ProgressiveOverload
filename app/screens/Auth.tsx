@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -24,7 +24,7 @@ export default function Auth({ onSuccess }: AuthProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Helper to extract session tokens from deep link URL
-  const handleDeepLinkUrl = async (url: string) => {
+  const handleDeepLinkUrl = useCallback(async (url: string) => {
     if (!url) return;
 
     try {
@@ -71,9 +71,19 @@ export default function Auth({ onSuccess }: AuthProps) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [onSuccess]);
 
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      let active = true;
+      void supabase.auth.initialize().then(({ error }) => {
+        if (active && error) setErrorMessage(error.message);
+      }).catch(() => {
+        if (active) setErrorMessage('Could not finish Google sign-in. Please try again.');
+      });
+      return () => { active = false; };
+    }
+
     Linking.getInitialURL().then((url) => {
       if (url) handleDeepLinkUrl(url);
     });
@@ -85,21 +95,21 @@ export default function Auth({ onSuccess }: AuthProps) {
     return () => {
       subscription.remove();
     };
-  }, []);
+  }, [handleDeepLinkUrl]);
 
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
     setLoading(true);
 
     try {
-      // Primary scheme matching the configured Supabase Redirect URL
-      const redirectUrl = 'gymyaki://';
+      const isWeb = Platform.OS === 'web';
+      const redirectUrl = isWeb ? `${window.location.origin}${window.location.pathname}` : 'gymyaki://';
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: redirectUrl,
-          skipBrowserRedirect: true,
+          skipBrowserRedirect: !isWeb,
         },
       });
 
@@ -109,7 +119,7 @@ export default function Auth({ onSuccess }: AuthProps) {
         return;
       }
 
-      if (data?.url) {
+      if (!isWeb && data?.url) {
         await Linking.openURL(data.url);
       }
     } catch (err: any) {
