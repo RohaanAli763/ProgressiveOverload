@@ -16,9 +16,32 @@ export function Field({ label, ...input }: { label: string } & TextInputProps) {
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={palette.placeholder}
-        style={[styles.input, { color: palette.text }, prefs.highContrast && styles.inputHc]}
+        style={[styles.input, { color: palette.text }, prefs.highContrast && styles.hc]}
         {...input}
       />
+    </View>
+  );
+}
+
+// One box holding the same value in several units, split by lines.
+export function SplitField({ label, parts }: { label: string; parts: ({ unit: string } & TextInputProps)[] }) {
+  const { prefs, colors: palette } = useA11y();
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: palette.muted }]}>{label}</Text>
+      <View style={[styles.box, prefs.highContrast && styles.hc]}>
+        {parts.map(({ unit, ...input }, i) => (
+          <View key={unit} style={[styles.part, i > 0 && styles.divider]}>
+            <TextInput
+              accessibilityLabel={`${label} in ${unit}`}
+              placeholderTextColor={palette.placeholder}
+              style={[styles.partInput, { color: palette.text }]}
+              {...input}
+            />
+            <Text style={[styles.unit, { color: palette.muted }]}>{unit}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -30,20 +53,26 @@ export function Choices<T extends string>({
   value,
   onChange,
   column,
+  split,
 }: {
   label: string;
   options: readonly { key: T; label: string; hint?: string }[];
   value: T;
   onChange: (key: T) => void;
   column?: boolean;
+  split?: boolean; // one box, options divided by lines
 }) {
   const { prefs, colors: palette } = useA11y();
   const hc = prefs.highContrast;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: palette.muted }]}>{label}</Text>
-      <View style={column ? styles.column : styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {options.map((o) => {
+      <View
+        style={split ? [styles.box, hc && styles.hc] : column ? styles.column : styles.row}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+      >
+        {options.map((o, i) => {
           const on = o.key === value;
           return (
             <Pressable
@@ -57,6 +86,8 @@ export function Choices<T extends string>({
                 on && styles.chipOn,
                 hc && styles.chipHc,
                 hc && on && { borderColor: palette.accent },
+                split && styles.segment,
+                split && i > 0 && styles.divider,
                 pressed && styles.pressed,
               ]}
             >
@@ -83,8 +114,35 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fillSubtle, // visible on black and inside cards
     fontSize: 16,
     fontFamily: fonts.bodyMedium,
+    textAlign: 'center',
   },
-  inputHc: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#d0d7de' },
+  box: {
+    flexDirection: 'row',
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    backgroundColor: glass.fillSubtle,
+  },
+  part: { flex: 1, justifyContent: 'center' },
+  // Padded the same on both sides so the number stays centred beside its unit.
+  partInput: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 28,
+    textAlign: 'center',
+    fontSize: 16,
+    fontFamily: fonts.bodyMedium,
+  },
+  unit: {
+    position: 'absolute',
+    right: 10,
+    pointerEvents: 'none',
+    fontSize: 12,
+    lineHeight: 17,
+    fontFamily: fonts.bodyMedium,
+  },
+  divider: { borderLeftWidth: 1, borderLeftColor: colors.muted },
+  segment: { flex: 1, paddingHorizontal: 4, borderRadius: 0, borderWidth: 0 },
+  hc: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#d0d7de' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   column: { gap: 8 },
   chip: {

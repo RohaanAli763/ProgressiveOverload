@@ -62,19 +62,39 @@ export const inRange = (value: number, [min, max]: readonly [number, number]) =>
 
 export const ageFrom = (birthYear: number, now: Date = new Date()) => now.getFullYear() - birthYear;
 
-// Mifflin-St Jeor resting calories x activity, adjusted for the goal. Under 18 there is no fat
+// Mifflin-St Jeor resting calories x activity: what keeps the weight where it is.
+function burned(stats: BodyStats, now: Date): number {
+  const age = ageFrom(stats.birthYear, now);
+  const resting = 10 * stats.weightKg + 6.25 * stats.heightCm - 5 * age + (stats.sex === 'male' ? 5 : -161);
+  return resting * ACTIVITIES.find((a) => a.key === stats.activity)!.factor;
+}
+
+export const maintenanceCalories = (stats: BodyStats, now: Date = new Date()) => Math.round(burned(stats, now) / 10) * 10;
+
+// Maintenance adjusted for the goal. Under 18 there is no fat
 // loss option (the formula is for adults), so it falls back to maintaining.
 export function calculateGoals(stats: BodyStats, now: Date = new Date()): { calories: number; protein: number } {
   const age = ageFrom(stats.birthYear, now);
   const goal = stats.goal === 'lose' && age < ADULT_AGE ? 'maintain' : stats.goal;
-  const resting = 10 * stats.weightKg + 6.25 * stats.heightCm - 5 * age + (stats.sex === 'male' ? 5 : -161);
-  const activity = ACTIVITIES.find((a) => a.key === stats.activity)!.factor;
   const change = GOALS.find((g) => g.key === goal)!.factor;
-  const calories = Math.round((resting * activity * change) / 10) * 10;
+  const calories = Math.round((burned(stats, now) * change) / 10) * 10;
   return {
     calories: Math.max(calories, MIN_CALORIES[stats.sex]),
     protein: Math.round(stats.weightKg * (goal === 'lose' ? 2 : 1.8)),
   };
+}
+
+// Weight and height are stored in kg and cm; these are for showing and entering the other units.
+const LB_PER_KG = 2.20462;
+const CM_PER_INCH = 2.54;
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export const lbFromKg = (kg: number) => Math.round(kg * LB_PER_KG);
+export const kgFromLb = (lb: number) => round1(lb / LB_PER_KG);
+export const cmFromFeet = (feet: number, inches: number) => round1((feet * 12 + inches) * CM_PER_INCH);
+export function feetFromCm(cm: number): { feet: number; inches: number } {
+  const total = Math.round(cm / CM_PER_INCH);
+  return { feet: Math.floor(total / 12), inches: total % 12 };
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');

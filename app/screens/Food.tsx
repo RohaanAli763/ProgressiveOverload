@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, StyleShee
 import { MaterialIcons } from '@expo/vector-icons';
 import { useA11y } from '../accessibility/A11yContext';
 import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
+import { WeightFields } from '../components/food/BodyFields';
 import { Choices, Field, toNumber } from '../components/food/Fields';
 import { GlassButton, GlassCard, GlassIconButton, GlassPressable, SectionLabel } from '../components/ui/Glass';
 import GoalSetup from './GoalSetup';
@@ -415,7 +416,7 @@ function WeightForm({
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      <Field label="Weight (kg)" value={text} onChangeText={setText} keyboardType="decimal-pad" maxLength={5} autoFocus selectTextOnFocus />
+      <WeightFields kg={text} onChange={setText} />
       <GlassCard style={styles.card}>
         <Text style={[styles.mealTitle, { color: palette.text }]}>
           {next ? `New goal: ${next.calories} kcal · ${next.protein} g protein` : 'Enter your weight'}

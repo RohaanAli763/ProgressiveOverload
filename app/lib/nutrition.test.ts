@@ -1,6 +1,11 @@
 import {
   addDays,
   calculateGoals,
+  cmFromFeet,
+  feetFromCm,
+  kgFromLb,
+  lbFromKg,
+  maintenanceCalories,
   dateKey,
   lastSevenDays,
   mealForHour,
@@ -33,6 +38,11 @@ describe('calculateGoals', () => {
     expect(calculateGoals({ ...man, goal: 'lose' }, NOW)).toEqual({ calories: 2300, protein: 150 });
   });
 
+  it('gives the same maintenance calories whatever the goal', () => {
+    expect(maintenanceCalories({ ...man, goal: 'lose' }, NOW)).toBe(2700);
+    expect(maintenanceCalories({ ...man, goal: 'build' }, NOW)).toBe(2700);
+  });
+
   it('uses the female constant', () => {
     expect(calculateGoals({ ...man, sex: 'female' }, NOW).calories).toBe(2450);
   });
@@ -46,6 +56,16 @@ describe('calculateGoals', () => {
   it('gives no fat loss under 18', () => {
     const teen = { ...man, birthYear: 2011 };
     expect(calculateGoals({ ...teen, goal: 'lose' }, NOW)).toEqual(calculateGoals(teen, NOW));
+  });
+});
+
+describe('units', () => {
+  it('converts both ways without drifting', () => {
+    expect(lbFromKg(75)).toBe(165);
+    expect(lbFromKg(kgFromLb(165))).toBe(165);
+    expect(feetFromCm(175)).toEqual({ feet: 5, inches: 9 });
+    expect(feetFromCm(cmFromFeet(5, 11))).toEqual({ feet: 5, inches: 11 });
+    expect(feetFromCm(182)).toEqual({ feet: 6, inches: 0 });
   });
 });
 
