@@ -1,6 +1,12 @@
 import {
   applyPending,
+  applyPendingFood,
+  describeQueue,
   enqueueDelete,
+  enqueueDeleteFood,
+  enqueueSaveFood,
+  enqueueSaveGoal,
+  pendingProfile,
   enqueueUpsert,
   parseQueue,
   pendingSetIds,
@@ -9,6 +15,7 @@ import {
   type QueuedWrite,
 } from './offlineQueue';
 import type { ExerciseSet, WorkoutDay } from '../screens/Home';
+import type { FoodEntry, NutritionProfile } from './nutrition';
 
 const set = (id: string, setNumber: number, weight: number, reps: number): ExerciseSet => ({
   id,
@@ -130,5 +137,48 @@ describe('parseQueue', () => {
     expect(parseQueue('nope')).toEqual([]);
     expect(parseQueue(null)).toEqual([]);
     expect(parseQueue('{}')).toEqual([]);
+  });
+});
+
+describe('food queue', () => {
+  const food = (id: string, calories: number): FoodEntry => ({
+    id,
+    eatenOn: '2026-11-24',
+    meal: 'lunch',
+    name: 'Oats',
+    calories,
+    protein: null,
+    createdAt: T,
+  });
+  const save = (qid: string, f: FoodEntry) => ({ id: qid, food: f, createdAt: T });
+  const del = { id: 'd1', foodId: 'f1', name: 'Oats', createdAt: T };
+
+  it('keeps only the latest edit of a food, without touching queued sets', () => {
+    let q = enqueueUpsert([], up('q0', set('s1', 1, 80, 8)));
+    q = enqueueSaveFood(q, save('q1', food('f1', 300)));
+    q = enqueueSaveFood(q, save('q2', food('f1', 350)));
+    expect(q).toHaveLength(2);
+    expect(q[1]).toMatchObject({ kind: 'saveFood', id: 'q1', food: { calories: 350 } });
+    expect(q[0].kind).toBe('upsertSet');
+  });
+
+  it('delete then undo ends with the food saved', () => {
+    let q = enqueueSaveFood([], save('q1', food('f1', 300)));
+    q = enqueueDeleteFood(q, del);
+    expect(q.map((w) => w.kind)).toEqual(['deleteFood']);
+    expect(applyPendingFood([food('f1', 300)], q)).toEqual([]);
+    q = enqueueSaveFood(q, save('q2', food('f1', 300)));
+    expect(q.map((w) => w.kind)).toEqual(['deleteFood', 'saveFood']);
+    expect(applyPendingFood([], q)).toHaveLength(1);
+  });
+
+  it('keeps one goal, the latest, and labels food changes', () => {
+    const profile = { calorieGoal: 2700 } as NutritionProfile;
+    let q = enqueueSaveGoal([], { id: 'g1', profile, createdAt: T });
+    q = enqueueSaveGoal(q, { id: 'g2', profile: { ...profile, calorieGoal: 2500 }, createdAt: T });
+    expect(pendingProfile(q)?.calorieGoal).toBe(2500);
+    q = enqueueDeleteFood(q, del);
+    expect(describeQueue(q, [])).toEqual(['Nutrition goal', 'Deleted food: Oats']);
+    expect(parseQueue(JSON.stringify(q))).toHaveLength(2);
   });
 });

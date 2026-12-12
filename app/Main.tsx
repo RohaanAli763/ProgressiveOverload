@@ -20,6 +20,7 @@ import {
   deleteDay,
   initOfflineSync,
   loadCachedWorkoutDays,
+  refreshNutrition,
   refreshWorkoutDays,
   saveDay,
   subscribeSynced,
@@ -37,8 +38,10 @@ import Home from './screens/Home';
 import AddWorkout from './screens/AddWorkout';
 import WorkoutDetail from './screens/WorkoutDetail';
 import History from './screens/History';
+import Food from './screens/Food';
 import Account from './screens/Account';
 import TabBar from './components/TabBar';
+import { historyStart } from './lib/nutrition';
 import SyncButton from './components/SyncButton';
 import SyncSheet from './components/SyncSheet';
 import { AppBackground, BlurTargetContext, GlassIconButton } from './components/ui/Glass';
@@ -47,8 +50,8 @@ import type { WorkoutDay } from './screens/Home';
 import { useSwipe } from './input/useSwipe';
 import { tabAfterSwipe } from './lib/swipe';
 
-type TabKey = 'home' | 'history' | 'account';
-const TAB_ORDER: readonly TabKey[] = ['home', 'history', 'account']; // same order as the tab bar
+type TabKey = 'home' | 'food' | 'history' | 'account';
+const TAB_ORDER: readonly TabKey[] = ['home', 'food', 'history', 'account']; // same order as the tab bar
 type ScreenKey = 'workouts' | 'addWorkout';
 
 interface MainProps {
@@ -85,6 +88,7 @@ export default function Main({ session }: MainProps) {
     pendingDeleteRef.current = pendingDelete;
   }, [pendingDelete]);
   const [showSyncSheet, setShowSyncSheet] = useState(false);
+  const [foodFormOpen, setFoodFormOpen] = useState(false);
   const blurTarget = useRef<View | null>(null);
 
   const applyServerDays = useCallback((days: WorkoutDay[] | null) => {
@@ -97,6 +101,7 @@ export default function Main({ session }: MainProps) {
     let isMounted = true;
     (async () => {
       await initOfflineSync(userId);
+      void refreshNutrition(historyStart()); // so the Food tab opens with its data already here
       const cached = await loadCachedWorkoutDays();
       if (!isMounted) return;
       setWorkoutDays((current) => (current.length === 0 ? cached : current));
@@ -156,14 +161,16 @@ export default function Main({ session }: MainProps) {
 
   const tabTitle = useMemo(() => {
     if (activeTab === 'home') return 'Your Workouts';
+    if (activeTab === 'food') return 'Food';
     if (activeTab === 'history') return 'History';
     return 'Account';
   }, [activeTab]);
 
-  // Swipe sideways on the tab content to move between Workouts, History and Account.
+  // Swipe sideways on the tab content to move between the tabs (off while a food form is open,
+  // so a swipe can't throw away what was typed).
   const tabSwipe = useSwipe({
-    onSwipeLeft: activeTab !== 'account' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
-    onSwipeRight: activeTab !== 'home' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
+    onSwipeLeft: activeTab !== 'account' && !foodFormOpen ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
+    onSwipeRight: activeTab !== 'home' && !foodFormOpen ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
     reduceMotion: prefs.reduceMotion,
   });
 
@@ -289,7 +296,7 @@ export default function Main({ session }: MainProps) {
   }
 
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-  const eyebrow = activeTab === 'home' ? today : activeTab === 'history' ? 'Your progress' : 'Profile & settings';
+  const eyebrow = { home: today, food: 'Calories & protein', history: 'Your progress', account: 'Profile & settings' }[activeTab];
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
@@ -340,6 +347,8 @@ export default function Main({ session }: MainProps) {
                   onOpenAdd={openAddScreen}
                   onSelectDay={handleSelectDay}
                 />
+              ) : activeTab === 'food' ? (
+                <Food onFormOpenChange={setFoodFormOpen} />
               ) : activeTab === 'history' ? (
                 <History />
               ) : (
