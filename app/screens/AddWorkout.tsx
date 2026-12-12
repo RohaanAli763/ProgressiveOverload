@@ -296,7 +296,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
               value={name}
               onChangeText={setName}
               placeholder="e.g. Push day"
-              placeholderTextColor="#7d8590"
+              placeholderTextColor="#8e8e93"
             />
           </View>
 
@@ -307,7 +307,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
               value={note}
               onChangeText={setNote}
               placeholder="Add any note for this workout day..."
-              placeholderTextColor="#7d8590"
+              placeholderTextColor="#8e8e93"
               multiline
               numberOfLines={3}
               textAlignVertical="top"
@@ -319,7 +319,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
         <View style={styles.builderHeader}>
           <View style={styles.builderTitleRow}>
             <View style={styles.builderIcon}>
-              <MaterialIcons name="view-list" size={18} color="#58a6ff" />
+              <MaterialIcons name="view-list" size={18} color="#409cff" />
             </View>
             <Text style={styles.builderTitle} accessibilityRole="header">Workout structure</Text>
           </View>
@@ -339,7 +339,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
             style={styles.emptyState}
           >
             <View style={styles.emptyStateCircle}>
-              <MaterialIcons name="add" size={28} color="#3fb950" />
+              <MaterialIcons name="add" size={28} color="#30d158" />
             </View>
             <Text style={styles.emptyStateTitle}>Workout is empty</Text>
             <Text style={styles.emptyStateSubtitle}>
@@ -360,16 +360,16 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                     style={({ pressed }) => [styles.mgTitleRow, pressed && styles.mgTitleRowPressed]}
                   >
                     <View style={styles.mgIcon}>
-                      <MaterialIcons name="fitness-center" size={16} color="#58a6ff" />
+                      <MaterialIcons name="fitness-center" size={16} color="#409cff" />
                     </View>
                     <Text style={styles.mgNameText}>{mg.name}</Text>
-                    <MaterialIcons name="edit" size={14} color="#8b949e" style={styles.editMgIcon} />
+                    <MaterialIcons name="edit" size={14} color="#98989f" style={styles.editMgIcon} />
                   </Pressable>
                   <GlassIconButton
                     icon="delete-outline"
                     tone="clear"
                     size={40}
-                    color="#f85149"
+                    color="#ff453a"
                     onPress={() => removeMuscleGroup(mg.id)}
                     accessibilityLabel={`Delete muscle group ${mg.name}`}
                   />
@@ -389,7 +389,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                       ]}
                     >
                       <View style={styles.exLeft}>
-                        <MaterialIcons name="drag-indicator" size={18} color="#8b949e" />
+                        <MaterialIcons name="drag-indicator" size={18} color="#98989f" />
                         <View style={styles.exNameContainer}>
                           <Text style={styles.exName}>{ex.name}</Text>
                           {!!ex.prescription && (
@@ -404,7 +404,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                         style={({ pressed }) => [styles.removeExButton, pressed && styles.pressed]}
                         hitSlop={14}
                       >
-                        <MaterialIcons name="close" size={18} color="#8b949e" />
+                        <MaterialIcons name="close" size={18} color="#98989f" />
                       </Pressable>
                     </Pressable>
                   ))}
@@ -421,7 +421,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                     accessibilityLabel={`Add exercise to ${mg.name}`}
                     style={({ pressed }) => [styles.addExButton, pressed && styles.pressed]}
                   >
-                    <MaterialIcons name="add" size={18} color="#58a6ff" />
+                    <MaterialIcons name="add" size={18} color="#409cff" />
                     <Text style={styles.addExText}>Add exercise</Text>
                   </Pressable>
                 </View>
@@ -456,7 +456,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
       {isSaving && (
         <View style={styles.savingOverlay}>
           <GlassCard tone="strong" style={styles.savingCard}>
-            <ActivityIndicator size="large" color="#58a6ff" />
+            <ActivityIndicator size="large" color="#409cff" />
             <Text style={styles.savingText}>Saving workout...</Text>
           </GlassCard>
         </View>
@@ -499,7 +499,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                 value={modalMgName}
                 onChangeText={setModalMgName}
                 placeholder="e.g. Chest"
-                placeholderTextColor="#7d8590"
+                placeholderTextColor="#8e8e93"
                 autoFocus
               />
             </View>
@@ -555,7 +555,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                 value={modalExName}
                 onChangeText={setModalExName}
                 placeholder="e.g. Barbell Bench Press"
-                placeholderTextColor="#7d8590"
+                placeholderTextColor="#8e8e93"
                 autoFocus
               />
             </View>
@@ -567,7 +567,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                 value={modalExPresc}
                 onChangeText={setModalExPresc}
                 placeholder="Add a note for this exercise"
-                placeholderTextColor="#7d8590"
+                placeholderTextColor="#8e8e93"
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
@@ -575,7 +575,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
             </View>
 
             <View style={styles.modalHintContainer}>
-              <MaterialIcons name="info-outline" size={15} color="#8b949e" />
+              <MaterialIcons name="info-outline" size={15} color="#98989f" />
               <Text style={styles.modalHintText}>
                 You can add weight and reps once you create the workout day.
               </Text>
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 16,
     fontFamily: 'Montserrat_800ExtraBold',
     textAlign: 'center',
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   eyebrow: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   bigTitle: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 32,
     lineHeight: 38,
     fontFamily: 'Montserrat_900Black',
@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   inputLabel: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 10,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.4,
@@ -652,16 +652,16 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   textInput: {
-    backgroundColor: 'rgba(1, 4, 9, 0.40)',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: 'transparent',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     minHeight: 48,
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 15,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
   },
   textArea: {
     height: 88,
@@ -690,23 +690,23 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#192a3d',
   },
   builderTitle: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
   },
   groupChip: {
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#2a2a2b',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: 'transparent',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 9999,
   },
   groupChipText: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -722,23 +722,23 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(46, 160, 67, 0.16)',
+    backgroundColor: '#1f3927',
     borderWidth: 1,
-    borderColor: 'rgba(63, 185, 80, 0.4)',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   emptyStateTitle: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 16,
     fontFamily: 'Montserrat_800ExtraBold',
     marginBottom: 6,
   },
   emptyStateSubtitle: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     lineHeight: 19,
     maxWidth: 290,
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(240, 246, 252, 0.07)',
+    borderBottomColor: '#2c2c2d',
   },
   mgTitleRow: {
     flexDirection: 'row',
@@ -775,10 +775,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#192a3d',
   },
   mgNameText: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 17,
     fontFamily: 'Montserrat_800ExtraBold',
   },
@@ -799,12 +799,12 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 4,
     borderRadius: 16,
-    backgroundColor: 'rgba(1, 4, 9, 0.30)',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.07)',
+    borderColor: 'transparent',
   },
   exerciseRowPressed: {
-    backgroundColor: 'rgba(88, 166, 255, 0.10)',
+    backgroundColor: '#1a2635',
   },
   exLeft: {
     flexDirection: 'row',
@@ -815,18 +815,18 @@ const styles = StyleSheet.create({
   },
   exNameContainer: {
     flex: 1,
-    gap: 2,
+    gap: 4,
   },
   exName: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 15,
     fontFamily: 'Montserrat_700Bold',
   },
   exPresc: {
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
-    lineHeight: 16,
+    color: '#98989f',
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 19,
   },
   removeExButton: {
     width: 36,
@@ -836,9 +836,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addExHint: {
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#98989f',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     paddingVertical: 8,
   },
@@ -847,9 +848,9 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1a2939',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.30)',
+    borderColor: 'transparent',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -857,7 +858,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   addExText: {
-    color: '#58a6ff',
+    color: '#409cff',
     fontSize: 13,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -875,23 +876,22 @@ const styles = StyleSheet.create({
   // Modal Styles (bottom sheets, in thumb reach)
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(1, 4, 9, 0.62)',
+    backgroundColor: 'rgba(0, 0, 0, 0.62)',
     justifyContent: 'flex-end',
   },
   modalContent: {
     marginHorizontal: 8,
     marginBottom: 8,
-    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    backgroundColor: '#050403',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.20)',
+    borderColor: 'transparent',
     borderRadius: 28,
     padding: 20,
     gap: 16,
     overflow: 'hidden',
   },
   modalTitle: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 20,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.2,
@@ -900,7 +900,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   modalLabel: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 10,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.4,
@@ -908,34 +908,34 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   modalInput: {
-    backgroundColor: 'rgba(1, 4, 9, 0.40)',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: 'transparent',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     minHeight: 48,
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 15,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
   },
   modalHintContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(240, 246, 252, 0.04)',
+    backgroundColor: '#252527',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.08)',
+    borderColor: 'transparent',
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   modalHintText: {
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#98989f',
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
     flex: 1,
-    lineHeight: 17,
+    lineHeight: 19,
   },
   modalActions: {
     flexDirection: 'row',
@@ -949,7 +949,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(11, 20, 28, 0.85)',
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
@@ -960,7 +960,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   savingText: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 14,
     fontFamily: 'Montserrat_700Bold',
   },

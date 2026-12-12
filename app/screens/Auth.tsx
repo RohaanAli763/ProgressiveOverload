@@ -149,7 +149,7 @@ export default function Auth({ onSuccess }: AuthProps) {
 
           {errorMessage ? (
             <View style={styles.errorBox} accessibilityLiveRegion="assertive" accessibilityRole="alert">
-              <MaterialIcons name="error-outline" size={18} color="#f85149" />
+              <MaterialIcons name="error-outline" size={18} color="#ff453a" />
               <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
           ) : null}
@@ -167,7 +167,7 @@ export default function Auth({ onSuccess }: AuthProps) {
             accessibilityState={{ disabled: loading, busy: loading }}
           >
             {loading ? (
-              <ActivityIndicator color="#0d1117" size="small" />
+              <ActivityIndicator color="#121214" size="small" />
             ) : (
               <View style={styles.googleBtnContent}>
                 <View style={styles.googleIconCircle}>
@@ -178,13 +178,13 @@ export default function Auth({ onSuccess }: AuthProps) {
             )}
           </Pressable>
           <View style={styles.offlineNote}>
-            <MaterialIcons name="cloud-off" size={16} color="#8b949e" />
+            <MaterialIcons name="cloud-off" size={16} color="#98989f" />
             <Text style={styles.offlineNoteText}>After you sign in once, everything works offline too.</Text>
           </View>
         </GlassCard>
 
         <View style={styles.footerInfo}>
-          <MaterialIcons name="lock-outline" size={14} color="#8b949e" />
+          <MaterialIcons name="lock-outline" size={14} color="#98989f" />
           <Text style={styles.footerNote}>
             Secured by Supabase Google OAuth Authentication
           </Text>
@@ -197,11 +197,11 @@ export default function Auth({ onSuccess }: AuthProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0b141c',
+    backgroundColor: '#000000',
   },
   logo: { width: 60, height: 60 },
   offlineNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  offlineNoteText: { flexShrink: 1, color: '#8b949e', fontSize: 12, lineHeight: 17, fontFamily: 'Montserrat_400Regular' },
+  offlineNoteText: { flexShrink: 1, color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -216,26 +216,26 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 32,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1a2939',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.32)',
-    borderTopColor: 'rgba(160, 205, 255, 0.6)',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
     overflow: 'hidden',
   },
   appName: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 36,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,
     marginBottom: 8,
   },
   tagline: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 14,
-    fontFamily: 'Montserrat_400Regular',
+    lineHeight: 20,
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
   },
   card: {
@@ -244,16 +244,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   welcomeTitle: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 20,
     fontFamily: 'Montserrat_800ExtraBold',
     textAlign: 'center',
   },
   welcomeSubtitle: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 13,
-    lineHeight: 18,
-    fontFamily: 'Montserrat_400Regular',
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -261,18 +261,19 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(248, 81, 73, 0.12)',
+    backgroundColor: '#372121',
     borderWidth: 1,
-    borderColor: 'rgba(248, 81, 73, 0.3)',
+    borderColor: 'transparent',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 10,
   },
   errorText: {
-    color: '#f85149',
+    color: '#ff453a',
     fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     flex: 1,
   },
   googleButton: {
@@ -297,7 +298,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#4285F4',
+    backgroundColor: '#4285f4',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -307,7 +308,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Montserrat_900Black',
   },
   googleButtonText: {
-    color: '#1f2328',
+    color: '#1c1c1e',
     fontSize: 15,
     fontFamily: 'Montserrat_700Bold',
     letterSpacing: 0.2,
@@ -326,8 +327,9 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   footerNote: {
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#98989f',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
   },
 });

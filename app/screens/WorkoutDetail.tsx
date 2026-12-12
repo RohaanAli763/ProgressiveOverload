@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  Animated,
   BackHandler,
   KeyboardAvoidingView,
   Modal,
@@ -34,6 +35,7 @@ import WorkoutSummary from '../components/WorkoutSummary';
 import { triggerHaptic } from '../input/haptics';
 import { speak } from '../input/speech';
 import { useA11y } from '../accessibility/A11yContext';
+import { useSwipe } from '../input/useSwipe';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassButton, GlassCard, GlassIconButton, Sheen } from '../components/ui/Glass';
@@ -175,11 +177,11 @@ function SetRow({
           {done && !hc && (
             <LinearGradient
               pointerEvents="none"
-              colors={['#2ea043', '#238636']}
+              colors={['#228639', '#228639']}
               style={[StyleSheet.absoluteFill, { borderRadius: 22 }]}
             />
           )}
-          <MaterialIcons name="check" size={22} color={done || hc ? '#fff' : '#8b949e'} />
+          <MaterialIcons name="check" size={22} color={done || hc ? '#fff' : '#98989f'} />
         </Pressable>
       ) : (
         <Pressable
@@ -189,7 +191,7 @@ function SetRow({
           accessibilityLabel={`Delete set ${displayNum}`}
           style={({ pressed }) => [rowS.delBtn, pressed && rowS.delBtnPressed]}
         >
-          <MaterialIcons name="close" size={16} color={hc ? '#ffffff' : '#8b949e'} />
+          <MaterialIcons name="close" size={16} color={hc ? '#ffffff' : '#98989f'} />
         </Pressable>
       )}
     </Pressable>
@@ -205,44 +207,44 @@ const rowS = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 16,
   },
-  rowPressed: { backgroundColor: 'rgba(88, 166, 255, 0.08)' },
-  rowDone: { backgroundColor: 'rgba(46, 160, 67, 0.14)' },
+  rowPressed: { backgroundColor: '#1b2430' },
+  rowDone: { backgroundColor: '#1f3626' },
   badge: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#2a2a2b',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: '#333335',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
-  badgeText: { color: '#c9d1d9', fontSize: 12, fontFamily: 'Montserrat_800ExtraBold' },
+  badgeText: { color: '#e5e5ea', fontSize: 12, fontFamily: 'Montserrat_800ExtraBold' },
   prevText: {
     flex: 1,
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#98989f',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
   },
   valueBox: {
     width: 60,
     height: 38,
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#2a2a2b',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.18)',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: 3,
   },
   valueText: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 15,
     fontFamily: 'Montserrat_800ExtraBold',
   },
-  emptyValue: { color: '#7d8590' },
+  emptyValue: { color: '#8e8e93' },
   delBtn: {
     width: 30,
     height: 30,
@@ -251,20 +253,20 @@ const rowS = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 4,
   },
-  delBtnPressed: { backgroundColor: 'rgba(248,81,73,0.14)' },
+  delBtnPressed: { backgroundColor: '#3c2222' },
   checkBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.14)',
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    borderColor: '#3c3c3e',
+    backgroundColor: '#2a2a2b',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 6,
     overflow: 'hidden',
   },
-  checkBtnDone: { backgroundColor: '#238636', borderColor: 'rgba(63, 185, 80, 0.8)' },
+  checkBtnDone: { backgroundColor: '#228639', borderColor: 'transparent'},
   checkPressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
 });
 
@@ -302,7 +304,7 @@ const thS = StyleSheet.create({
     paddingBottom: 6,
     marginBottom: 2,
   },
-  cell: { color: '#8b949e', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.2 },
+  cell: { color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.2 },
   setCol: { width: 38 },
   prevCol: { flex: 1 },
   valCol: { width: 66, textAlign: 'center' },
@@ -381,7 +383,7 @@ function ExerciseCard({
         accessibilityLabel={`Add set to ${exercise.name}`}
         style={({ pressed }) => [exS.addBtn, hc && exHC.addBtn, pressed && exS.addBtnPressed]}
       >
-        <MaterialIcons name="add" size={18} color={hc ? '#79c0ff' : '#58a6ff'} />
+        <MaterialIcons name="add" size={18} color={hc ? '#79c0ff' : '#409cff'} />
         <Text style={[exS.addText, hc && exHC.accent]}>Add set</Text>
       </Pressable>
     </View>
@@ -390,10 +392,10 @@ function ExerciseCard({
 
 const exS = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(1, 4, 9, 0.30)',
+    backgroundColor: '#121214',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.07)',
+    borderColor: 'transparent',
     marginTop: 10,
     paddingTop: 12,
     paddingBottom: 6,
@@ -407,17 +409,18 @@ const exS = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 4,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#3fb950' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#30d158' },
   name: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 16,
     fontFamily: 'Montserrat_800ExtraBold',
     flex: 1,
   },
   prescription: {
-    color: '#8b949e',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#98989f',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: 'Inter_400Regular',
     paddingHorizontal: 29,
     paddingBottom: 10,
   },
@@ -433,12 +436,12 @@ const exS = StyleSheet.create({
     paddingHorizontal: 16,
     minHeight: 40,
     borderRadius: 999,
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1a2939',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.30)',
+    borderColor: 'transparent',
   },
   addBtnPressed: { opacity: 0.6 },
-  addText: { color: '#58a6ff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  addText: { color: '#409cff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
 });
 
 const exHC = StyleSheet.create({
@@ -491,7 +494,7 @@ function MuscleGroupAccordion({
           <MaterialIcons
             name={expanded ? 'keyboard-arrow-down' : 'keyboard-arrow-right'}
             size={20}
-            color={hc ? '#79c0ff' : '#58a6ff'}
+            color={hc ? '#79c0ff' : '#409cff'}
           />
         </View>
         <Text style={[mgS.title, hc && mgHC.text]}>{mg.name}</Text>
@@ -537,31 +540,31 @@ const mgS = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 56,
   },
-  headerPressed: { backgroundColor: 'rgba(240, 246, 252, 0.04)' },
+  headerPressed: { backgroundColor: '#252527' },
   chevron: {
     width: 30,
     height: 30,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1a2939',
   },
-  title: { flex: 1, color: '#f0f6fc', fontSize: 17, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: -0.2 },
+  title: { flex: 1, color: '#ffffff', fontSize: 17, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: -0.2 },
   badge: {
-    backgroundColor: 'rgba(240, 246, 252, 0.06)',
+    backgroundColor: '#2a2a2b',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
+    borderColor: '#333335',
   },
-  badgeText: { color: '#8b949e', fontSize: 11, fontFamily: 'Montserrat_700Bold' },
+  badgeText: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_700Bold' },
   // (mgHC below holds the high contrast overrides)
   body: { paddingHorizontal: 10, paddingBottom: 10 },
 });
 
 const mgHC = StyleSheet.create({
-  container: { backgroundColor: '#0d1117', borderColor: '#d0d7de' },
+  container: { backgroundColor: '#121214', borderColor: '#d0d7de' },
   badge: { backgroundColor: '#000000', borderColor: '#d0d7de' },
   text: { color: '#ffffff' },
   muted: { color: '#d0d7de' },
@@ -664,7 +667,7 @@ function EditSetModal({
           {/* Title */}
           <View style={modalS.titleRow}>
             <View style={modalS.titleIcon}>
-              <MaterialIcons name="edit" size={16} color="#58a6ff" />
+              <MaterialIcons name="edit" size={16} color="#409cff" />
             </View>
             <Text style={[modalS.title, hc && modalHC.text]} numberOfLines={1} accessibilityRole="header">
               {exName}
@@ -740,17 +743,16 @@ function EditSetModal({
 const modalS = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(1, 4, 9, 0.62)',
+    backgroundColor: 'rgba(0, 0, 0, 0.62)',
     justifyContent: 'flex-end',
   },
   card: {
     marginHorizontal: 8,
     marginBottom: 8,
-    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    backgroundColor: '#050403',
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.20)',
+    borderColor: 'transparent',
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 18,
@@ -762,7 +764,7 @@ const modalS = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: 'rgba(240, 246, 252, 0.25)',
+    backgroundColor: '#545458',
     marginBottom: 4,
   },
   titleIcon: {
@@ -771,7 +773,7 @@ const modalS = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#192a3d',
   },
   titleRow: {
     flexDirection: 'row',
@@ -780,26 +782,26 @@ const modalS = StyleSheet.create({
   },
   title: {
     flex: 1,
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
   },
   setChip: {
-    backgroundColor: 'rgba(88, 166, 255, 0.12)',
+    backgroundColor: '#1a2939',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.35)',
+    borderColor: 'transparent',
   },
   setChipText: {
-    color: '#58a6ff',
+    color: '#409cff',
     fontSize: 10,
     fontFamily: 'Montserrat_700Bold',
     letterSpacing: 0.5,
   },
   lastText: {
-    color: '#c9d1d9',
+    color: '#e5e5ea',
     fontSize: 13,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -808,10 +810,10 @@ const modalS = StyleSheet.create({
     gap: 12,
   },
   hint: {
-    color: '#8b949e',
-    fontSize: 11,
-    fontFamily: 'Montserrat_400Regular',
-    lineHeight: 16,
+    color: '#98989f',
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 17,
     textAlign: 'center',
   },
   actions: {
@@ -894,11 +896,11 @@ function EditRoutineModal({
           {/* Header */}
           <View style={ermS.header}>
             <View style={ermS.titleRow}>
-              <MaterialIcons name="edit-note" size={22} color="#58a6ff" />
+              <MaterialIcons name="edit-note" size={22} color="#409cff" />
               <Text style={ermS.title}>Edit Routine Structure</Text>
             </View>
             <Pressable onPress={onClose} style={({ pressed }) => [ermS.closeBtn, pressed && ermS.pressed]}>
-              <MaterialIcons name="close" size={20} color="#8b949e" />
+              <MaterialIcons name="close" size={20} color="#98989f" />
             </Pressable>
           </View>
 
@@ -915,7 +917,7 @@ function EditRoutineModal({
                     hitSlop={8}
                     style={({ pressed }) => [ermS.delBtn, pressed && ermS.pressed]}
                   >
-                    <MaterialIcons name="delete-outline" size={18} color="#f85149" />
+                    <MaterialIcons name="delete-outline" size={18} color="#ff453a" />
                   </Pressable>
                 </View>
 
@@ -934,7 +936,7 @@ function EditRoutineModal({
                         hitSlop={8}
                         style={({ pressed }) => [ermS.delBtn, pressed && ermS.pressed]}
                       >
-                        <MaterialIcons name="close" size={16} color="#6e7681" />
+                        <MaterialIcons name="close" size={16} color="#8e8e93" />
                       </Pressable>
                     </View>
                   ))}
@@ -946,7 +948,7 @@ function EditRoutineModal({
                     <TextInput
                       style={ermS.input}
                       placeholder="Exercise Name (e.g. Incline Bench Press)"
-                      placeholderTextColor="#7d8590"
+                      placeholderTextColor="#8e8e93"
                       value={newExName}
                       onChangeText={setNewExName}
                       autoFocus
@@ -954,7 +956,7 @@ function EditRoutineModal({
                     <TextInput
                       style={ermS.inputSmall}
                       placeholder="Prescription / Notes (e.g. 3x8-10 reps)"
-                      placeholderTextColor="#7d8590"
+                      placeholderTextColor="#8e8e93"
                       value={newExPrescription}
                       onChangeText={setNewExPrescription}
                     />
@@ -983,7 +985,7 @@ function EditRoutineModal({
                     onPress={() => { setAddingExMgId(mg.id); setNewExName(''); setNewExPrescription(''); }}
                     style={({ pressed }) => [ermS.addExBtn, pressed && ermS.pressed]}
                   >
-                    <MaterialIcons name="add" size={14} color="#58a6ff" />
+                    <MaterialIcons name="add" size={14} color="#409cff" />
                     <Text style={ermS.addExText}>Add Exercise to {mg.name}</Text>
                   </Pressable>
                 )}
@@ -997,7 +999,7 @@ function EditRoutineModal({
                 <TextInput
                   style={ermS.input}
                   placeholder="Group Name (e.g. Biceps & Forearms)"
-                  placeholderTextColor="#7d8590"
+                  placeholderTextColor="#8e8e93"
                   value={newMgName}
                   onChangeText={setNewMgName}
                   autoFocus
@@ -1027,7 +1029,7 @@ function EditRoutineModal({
                 onPress={() => { setAddingMg(true); setNewMgName(''); }}
                 style={({ pressed }) => [ermS.addMgBtn, pressed && ermS.pressed]}
               >
-                <MaterialIcons name="add-circle-outline" size={16} color="#238636" />
+                <MaterialIcons name="add-circle-outline" size={16} color="#228639" />
                 <Text style={ermS.addMgText}>Add Muscle Group</Text>
               </Pressable>
             )}
@@ -1051,11 +1053,11 @@ const ermS = StyleSheet.create({
   },
   card: {
     maxHeight: '85%',
-    backgroundColor: '#161b22',
+    backgroundColor: '#1c1c1e',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
     padding: 18,
     gap: 12,
   },
@@ -1067,100 +1069,100 @@ const ermS = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: '#dae3ee', fontSize: 17, fontFamily: 'Montserrat_700Bold' },
   closeBtn: { padding: 4 },
-  subtitle: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  subtitle: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   scrollContent: { paddingVertical: 8, gap: 14 },
   mgCard: {
-    backgroundColor: '#0d1117',
+    backgroundColor: '#121214',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#21262d',
+    borderColor: 'transparent',
     padding: 12,
     gap: 8,
   },
   mgHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  mgTitle: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  mgTitle: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   delBtn: { padding: 4, borderRadius: 6 },
   exList: { gap: 6 },
   exRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#161b22',
+    backgroundColor: '#1c1c1e',
     borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#21262d',
+    borderColor: 'transparent',
   },
-  exInfo: { flex: 1, gap: 2 },
-  exName: { color: '#c9d1d9', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  exPrescription: { color: '#6e7681', fontSize: 11, fontFamily: 'Montserrat_400Regular' },
+  exInfo: { flex: 1, gap: 4 },
+  exName: { color: '#e5e5ea', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  exPrescription: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
   addExBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
-  addExText: { color: '#58a6ff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  addExText: { color: '#409cff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   addMgBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(35, 134, 54, 0.12)',
+    backgroundColor: '#1d2922',
     borderWidth: 1,
-    borderColor: 'rgba(35, 134, 54, 0.3)',
+    borderColor: 'transparent',
     borderRadius: 10,
     paddingVertical: 12,
     marginTop: 4,
   },
-  addMgText: { color: '#39d353', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  addMgText: { color: '#30d158', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
   addForm: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#1c1c1e',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
     padding: 12,
     gap: 8,
   },
-  formLabel: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
+  formLabel: { color: '#98989f', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
   input: {
-    backgroundColor: '#0d1117',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
     borderRadius: 7,
-    color: '#c9d1d9',
+    color: '#e5e5ea',
     fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   inputSmall: {
-    backgroundColor: '#0d1117',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
     borderRadius: 7,
-    color: '#c9d1d9',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#e5e5ea',
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   addFormActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
   formCancelBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  formCancelText: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  formCancelText: { color: '#98989f', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   formAddBtn: {
-    backgroundColor: '#238636',
+    backgroundColor: '#228639',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 6,
   },
   formAddText: { color: '#fff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   doneBtn: {
-    backgroundColor: '#21262d',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: 'transparent',
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 4,
   },
-  doneText: { color: '#c9d1d9', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  doneText: { color: '#e5e5ea', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   pressed: { opacity: 0.7 },
 });
 
@@ -1473,6 +1475,31 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     ]);
   };
 
+  // Opting out mid-workout: ends the session with no summary. Ticked sets were saved as they were
+  // ticked (that is what keeps them safe offline), so they stay; the alert says so.
+  // `leave` (swipe back) also closes the screen afterwards; the Cancel button stays on it.
+  const confirmCancelWorkout = (leave = false) => {
+    Alert.alert(
+      leave ? 'Quit workout?' : 'Cancel workout?',
+      'The workout ends without a summary. Sets you already ticked stay saved.',
+      [
+        { text: 'Keep going', style: 'cancel' },
+        {
+          text: leave ? 'Quit' : 'Cancel workout',
+          style: 'destructive',
+          onPress: () => {
+            setRest(null);
+            setSession(null);
+            setDoneSets({});
+            setPrCount(0);
+            AccessibilityInfo.announceForAccessibility('Workout cancelled.');
+            if (leave) handleDone();
+          },
+        },
+      ],
+    );
+  };
+
   const handleRestAdjust = (deltaSec: number) => {
     const now = Date.now();
     setRest((r) => r && { endAt: Math.max(now + 1000, r.endAt + deltaSec * 1000), total: Math.max(1, r.total + deltaSec) });
@@ -1567,7 +1594,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     handleDone();
   };
 
-  // Android back behaves like the Done button, so unsaved sets are never lost.
+  // Android back behaves like the back arrow, so unsaved sets are never lost.
   // Re-subscribes every render so the handler always sees the current state.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -1577,13 +1604,29 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     return () => sub.remove();
   });
 
+  // Swipe left-to-right to go back. Before a workout starts it just leaves (saving like the back
+  // arrow); during one it asks first, like the Cancel button.
+  const backSwipe = useSwipe({
+    onSwipeRight: () => {
+      if (isSavingWorkout || isSavingSet) return;
+      if (session) confirmCancelWorkout(true);
+      else handleDone();
+    },
+    enabled: !summary,
+    reduceMotion: prefs.reduceMotion,
+    slideIn: false,
+  });
+
   const doneCount = Object.keys(doneSets).length;
   const exerciseTotal = workoutDay.muscleGroups.reduce((n, mg) => n + mg.exercises.length, 0);
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <View style={[s.root, hc && sHC.root]}>
+    <Animated.View
+      style={[s.root, hc && sHC.root, { transform: [{ translateX: backSwipe.offset }] }]}
+      {...backSwipe.panHandlers}
+    >
       {/* Header */}
       <View style={[s.header, hc && sHC.header]}>
         <GlassIconButton
@@ -1610,15 +1653,18 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
             />
           )}
 
-          {/* Done — saves any unsaved local sets before exiting */}
-          <GlassButton
-            label="Done"
-            icon="check"
-            variant="primary"
-            size="sm"
-            onPress={requestExit}
-            disabled={isSavingWorkout || isSavingSet}
-          />
+          {/* Cancel: only during a workout, ends it without the summary */}
+          {session && (
+            <GlassButton
+              label="Cancel"
+              icon="close"
+              variant="danger"
+              size="sm"
+              onPress={() => confirmCancelWorkout()}
+              disabled={isSavingWorkout || isSavingSet}
+              accessibilityLabel="Cancel workout"
+            />
+          )}
         </View>
       </View>
 
@@ -1642,7 +1688,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
         {/* Hint */}
         <View style={[s.hintRow, hc && sHC.hintRow]}>
-          <MaterialIcons name="touch-app" size={13} color={hc ? '#d0d7de' : '#8b949e'} />
+          <MaterialIcons name="touch-app" size={13} color={hc ? '#d0d7de' : '#98989f'} />
           <Text style={[s.hintText, hc && sHC.muted]}>
             {session
               ? 'Tap ✓ when a set is done. Tap the row to change weight or reps.'
@@ -1673,7 +1719,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
         {!hc && (
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(11, 20, 28, 0)', 'rgba(11, 20, 28, 0.92)']}
+            colors={['#000000', '#000000']}
             locations={[0, 0.45]}
             style={StyleSheet.absoluteFill}
           />
@@ -1739,12 +1785,12 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
       {isSavingWorkout && (
         <View style={s.savingOverlay}>
           <GlassCard tone="strong" style={s.savingCard}>
-            <ActivityIndicator size="large" color="#58a6ff" />
+            <ActivityIndicator size="large" color="#409cff" />
             <Text style={s.savingText}>Saving workout…</Text>
           </GlassCard>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -1769,7 +1815,7 @@ const s = StyleSheet.create({
     minWidth: 60,
     paddingVertical: 4,
   },
-  backText: { color: '#58a6ff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  backText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   headerTitle: {
     flex: 1,
     color: '#dae3ee',
@@ -1786,25 +1832,25 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(88, 166, 255, 0.1)',
+    backgroundColor: '#1a2635',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.25)',
+    borderColor: 'transparent',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 7,
   },
-  editBtnText: { color: '#58a6ff', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
+  editBtnText: { color: '#409cff', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
   doneBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#238636',
+    backgroundColor: '#228639',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 7,
     minWidth: 72,
     justifyContent: 'center',
-    shadowColor: '#238636',
+    shadowColor: '#228639',
     shadowOpacity: 0.3,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
@@ -1827,14 +1873,14 @@ const s = StyleSheet.create({
     gap: 4,
   },
   eyebrow: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   dayTitleText: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 32,
     lineHeight: 38,
     fontFamily: 'Montserrat_900Black',
@@ -1842,16 +1888,16 @@ const s = StyleSheet.create({
     textAlign: 'left',
   },
   noteTextPlain: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 14,
-    fontFamily: 'Montserrat_400Regular',
+    fontFamily: 'Inter_400Regular',
     lineHeight: 20,
   },
 
   noteCard: {
-    backgroundColor: '#1c1a0f',
+    backgroundColor: '#120b01',
     borderWidth: 1,
-    borderColor: '#3d3109',
+    borderColor: 'transparent',
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -1859,8 +1905,8 @@ const s = StyleSheet.create({
     gap: 6,
   },
   noteIconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  noteLabel: { color: '#d29922', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 1 },
-  noteText: { color: '#c9b46a', fontSize: 13, fontFamily: 'Montserrat_400Regular', lineHeight: 19 },
+  noteLabel: { color: '#ff9f0a', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 1 },
+  noteText: { color: '#e6b85c', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
 
   hintRow: {
     flexDirection: 'row',
@@ -1872,11 +1918,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: 'rgba(240, 246, 252, 0.05)',
+    backgroundColor: '#2c2c2e',
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.08)',
+    borderColor: 'transparent',
   },
-  hintText: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular', flexShrink: 1 },
+  hintText: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', flexShrink: 1 },
 
   bottomBar: {
     position: 'absolute',
@@ -1888,14 +1934,14 @@ const s = StyleSheet.create({
     paddingBottom: 14,
   },
   finishBtn: {
-    backgroundColor: 'rgba(46, 160, 67, 0.16)',
-    borderColor: 'rgba(63, 185, 80, 0.6)',
+    backgroundColor: '#1f3927',
+    borderColor: 'transparent',
   },
   bigBtnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
 
   savingOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(11, 20, 28, 0.75)',
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,
@@ -1907,7 +1953,7 @@ const s = StyleSheet.create({
     minWidth: 180,
   },
   savingText: {
-    color: '#c9d1d9',
+    color: '#e5e5ea',
     fontSize: 14,
     fontFamily: 'Montserrat_700Bold',
   },

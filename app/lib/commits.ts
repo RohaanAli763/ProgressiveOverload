@@ -7,11 +7,11 @@ export function toLocalDateStr(d: Date): string {
 }
 
 export function getContributionColor(count: number): string {
-  if (count === 0) return '#161b22';
-  if (count === 1) return '#0e4429'; // Lvl 1
-  if (count === 2) return '#006d32'; // Lvl 2
-  if (count === 3) return '#26a641'; // Lvl 3
-  return '#39d353'; // Lvl 4+ (full green)
+  if (count === 0) return '#1c1c1e';
+  if (count === 1) return '#0f3d1c'; // Lvl 1
+  if (count === 2) return '#1b6b30'; // Lvl 2
+  if (count === 3) return '#228639'; // Lvl 3
+  return '#30d158'; // Lvl 4+ (full green)
 }
 
 /** Counts improvement logs per local calendar day (YYYY-MM-DD). */

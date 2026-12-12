@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   AppState,
   BackHandler,
   Image,
@@ -19,6 +20,7 @@ import {
   deleteDay,
   initOfflineSync,
   loadCachedWorkoutDays,
+  refreshNutrition,
   refreshWorkoutDays,
   saveDay,
   subscribeSynced,
@@ -36,15 +38,20 @@ import Home from './screens/Home';
 import AddWorkout from './screens/AddWorkout';
 import WorkoutDetail from './screens/WorkoutDetail';
 import History from './screens/History';
+import Food from './screens/Food';
 import Account from './screens/Account';
 import TabBar from './components/TabBar';
+import { historyStart } from './lib/nutrition';
 import SyncButton from './components/SyncButton';
 import SyncSheet from './components/SyncSheet';
-import { AppBackground, BlurTargetContext, GlassButton, GlassIconButton } from './components/ui/Glass';
+import { AppBackground, BlurTargetContext, GlassIconButton } from './components/ui/Glass';
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from './theme/glass';
 import type { WorkoutDay } from './screens/Home';
+import { useSwipe } from './input/useSwipe';
+import { tabAfterSwipe } from './lib/swipe';
 
-type TabKey = 'home' | 'history' | 'account';
+type TabKey = 'home' | 'food' | 'history' | 'account';
+const TAB_ORDER: readonly TabKey[] = ['home', 'food', 'history', 'account']; // same order as the tab bar
 type ScreenKey = 'workouts' | 'addWorkout';
 
 interface MainProps {
@@ -81,6 +88,7 @@ export default function Main({ session }: MainProps) {
     pendingDeleteRef.current = pendingDelete;
   }, [pendingDelete]);
   const [showSyncSheet, setShowSyncSheet] = useState(false);
+  const [foodFormOpen, setFoodFormOpen] = useState(false);
   const blurTarget = useRef<View | null>(null);
 
   const applyServerDays = useCallback((days: WorkoutDay[] | null) => {
@@ -93,6 +101,7 @@ export default function Main({ session }: MainProps) {
     let isMounted = true;
     (async () => {
       await initOfflineSync(userId);
+      void refreshNutrition(historyStart()); // so the Food tab opens with its data already here
       const cached = await loadCachedWorkoutDays();
       if (!isMounted) return;
       setWorkoutDays((current) => (current.length === 0 ? cached : current));
@@ -152,9 +161,18 @@ export default function Main({ session }: MainProps) {
 
   const tabTitle = useMemo(() => {
     if (activeTab === 'home') return 'Your Workouts';
+    if (activeTab === 'food') return 'Food';
     if (activeTab === 'history') return 'History';
     return 'Account';
   }, [activeTab]);
+
+  // Swipe sideways on the tab content to move between the tabs (off while a food form is open,
+  // so a swipe can't throw away what was typed).
+  const tabSwipe = useSwipe({
+    onSwipeLeft: activeTab !== 'account' && !foodFormOpen ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
+    onSwipeRight: activeTab !== 'home' && !foodFormOpen ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
+    reduceMotion: prefs.reduceMotion,
+  });
 
   if (!fontsLoaded) {
     return null;
@@ -246,7 +264,7 @@ export default function Main({ session }: MainProps) {
   if (selectedWorkoutDay) {
     return (
       <View style={[styles.safeArea, hc && hcStyles.bg]}>
-        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
         <AppBackground variant="calm" />
         <WorkoutDetail
           day={selectedWorkoutDay}
@@ -260,7 +278,7 @@ export default function Main({ session }: MainProps) {
   if (screenKey === 'addWorkout') {
     return (
       <View style={[styles.safeArea, hc && hcStyles.bg]}>
-        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
         <AppBackground variant="calm" />
         <KeyboardAvoidingView
           style={styles.keyboardAvoidingView}
@@ -278,11 +296,11 @@ export default function Main({ session }: MainProps) {
   }
 
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-  const eyebrow = activeTab === 'home' ? today : activeTab === 'history' ? 'Your progress' : 'Profile & settings';
+  const eyebrow = { home: today, food: 'Calories & protein', history: 'Your progress', account: 'Profile & settings' }[activeTab];
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
-      <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#0b141c'} translucent={false} />
+      <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
       <KeyboardAvoidingView
         style={styles.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -300,15 +318,6 @@ export default function Main({ session }: MainProps) {
               </View>
 
               <View style={styles.headerActions}>
-                <GlassButton
-                  label="New"
-                  icon="add"
-                  variant="primary"
-                  size="sm"
-                  onPress={openAddScreen}
-                  accessibilityLabel="Add workout"
-                  accessibilityHint="Create a new workout routine"
-                />
                 <GlassIconButton
                   icon="person"
                   onPress={() => setActiveTab('account')}
@@ -327,7 +336,10 @@ export default function Main({ session }: MainProps) {
               <SyncPill onPress={() => setShowSyncSheet(true)} />
             </View>
 
-            <View style={styles.content}>
+            <Animated.View
+              style={[styles.content, { transform: [{ translateX: tabSwipe.offset }] }]}
+              {...tabSwipe.panHandlers}
+            >
               {activeTab === 'home' ? (
                 <Home
                   workoutDays={workoutDays}
@@ -335,12 +347,14 @@ export default function Main({ session }: MainProps) {
                   onOpenAdd={openAddScreen}
                   onSelectDay={handleSelectDay}
                 />
+              ) : activeTab === 'food' ? (
+                <Food onFormOpenChange={setFoodFormOpen} />
               ) : activeTab === 'history' ? (
                 <History />
               ) : (
                 <Account session={session} />
               )}
-            </View>
+            </Animated.View>
           </View>
         </BlurTargetView>
 
@@ -368,7 +382,7 @@ export default function Main({ session }: MainProps) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#0b141c' },
+  safeArea: { flex: 1, backgroundColor: '#000000' },
   keyboardAvoidingView: { flex: 1 },
   target: { flex: 1 },
   screen: {
@@ -389,14 +403,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#192a3d',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.35)',
-    borderTopColor: 'rgba(160, 205, 255, 0.55)',
+    borderColor: 'transparent',
   },
   brandLogo: { width: 26, height: 26 },
   appLabel: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: -0.2,
@@ -408,14 +421,14 @@ const styles = StyleSheet.create({
   },
   hero: { paddingTop: 22, paddingBottom: 14, gap: 6 },
   eyebrow: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   title: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 34,
     lineHeight: 40,
     fontFamily: 'Montserrat_900Black',

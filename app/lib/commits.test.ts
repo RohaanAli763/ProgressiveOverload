@@ -9,12 +9,12 @@ describe('toLocalDateStr', () => {
 
 describe('getContributionColor', () => {
   it('maps counts to the 5 contribution levels', () => {
-    expect(getContributionColor(0)).toBe('#161b22');
-    expect(getContributionColor(1)).toBe('#0e4429');
-    expect(getContributionColor(2)).toBe('#006d32');
-    expect(getContributionColor(3)).toBe('#26a641');
-    expect(getContributionColor(4)).toBe('#39d353');
-    expect(getContributionColor(10)).toBe('#39d353');
+    expect(getContributionColor(0)).toBe('#1c1c1e');
+    expect(getContributionColor(1)).toBe('#0f3d1c');
+    expect(getContributionColor(2)).toBe('#1b6b30');
+    expect(getContributionColor(3)).toBe('#228639');
+    expect(getContributionColor(4)).toBe('#30d158');
+    expect(getContributionColor(10)).toBe('#30d158');
   });
 });
 

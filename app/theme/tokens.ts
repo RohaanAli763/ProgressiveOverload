@@ -5,15 +5,15 @@ export const MIN_TOUCH_TARGET = 48; // dp, Android guideline (Fitts's law: bigge
 
 // Contrast ratios against bg are noted for the report (WCAG AA text = 4.5:1, AAA = 7:1).
 export const palette = {
-  bg: '#0b141c',
-  tabBar: '#0f1720',
-  surface: '#161b22', // cards
-  border: '#30363d',
-  text: '#c9d1d9', // 12.0:1
-  muted: '#8b949e', // 6.0:1
-  placeholder: '#7d8590', // 5.0:1 (the old #3d444e was 1.9:1)
-  accent: '#58a6ff', // 7.4:1
-  action: '#238636', // white text on it: 4.6:1
+  bg: '#000000',
+  tabBar: '#0a0a0a',
+  surface: '#1c1c1e', // cards
+  border: '#38383a',
+  text: '#e5e5ea', // 16.7:1
+  muted: '#98989f', // 7.3:1 (5.9:1 on cards)
+  placeholder: '#8e8e93', // 6.4:1
+  accent: '#409cff', // 7.4:1 (iOS blue, the higher-contrast variant)
+  action: '#228639', // white text on it: 4.6:1
 } as const;
 
 export type Palette = { [K in keyof typeof palette]: string };
@@ -22,7 +22,7 @@ export type Palette = { [K in keyof typeof palette]: string };
 export const highContrastPalette: Palette = {
   bg: '#000000',
   tabBar: '#000000',
-  surface: '#0d1117',
+  surface: '#121214',
   border: '#d0d7de',
   text: '#ffffff', // 21:1
   muted: '#d0d7de', // 14.5:1

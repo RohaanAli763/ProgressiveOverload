@@ -29,7 +29,7 @@ export default function PrBanner({ pr, onHide }: { pr: PrNotice | null; onHide: 
       style={styles.banner}
     >
       <View style={styles.trophy}>
-        <MaterialIcons name="emoji-events" size={24} color="#e3b341" />
+        <MaterialIcons name="emoji-events" size={24} color="#ffd60a" />
       </View>
       <View style={styles.textCol}>
         <Text style={styles.kicker}>{pr.kind === 'weight' ? 'NEW PR · HEAVIEST EVER' : 'NEW PR · BEST SET EVER'}</Text>
@@ -54,10 +54,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     borderRadius: 22,
-    backgroundColor: 'rgba(38, 31, 12, 0.96)',
+    backgroundColor: '#1d1201',
     borderWidth: 1,
-    borderColor: 'rgba(227, 179, 65, 0.55)',
-    borderTopColor: 'rgba(255, 223, 140, 0.75)',
+    borderColor: '#998313',
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 12,
@@ -70,11 +69,11 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(227, 179, 65, 0.16)',
+    backgroundColor: '#403a1b',
     borderWidth: 1,
-    borderColor: 'rgba(227, 179, 65, 0.4)',
+    borderColor: 'transparent',
   },
-  textCol: { flex: 1, gap: 2 },
-  kicker: { color: '#e3b341', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.4 },
-  body: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_800ExtraBold' },
+  textCol: { flex: 1, gap: 4 },
+  kicker: { color: '#ffd60a', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.4 },
+  body: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_800ExtraBold' },
 });

@@ -13,7 +13,7 @@ import AccessibilitySettings from './AccessibilitySettings';
 import { useSyncStatus } from '../services/offlineSync';
 import { formatAgo } from '../lib/time';
 import { GlassButton, GlassCard, GlassPressable } from '../components/ui/Glass';
-import { TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
+import { TAB_SCREEN_BOTTOM_PADDING, typography } from '../theme/glass';
 
 interface AccountProps {
   session?: Session | null;
@@ -85,18 +85,18 @@ export default function Account({ session }: AccountProps) {
         style={styles.settingsRow}
       >
         <View style={styles.settingsIcon}>
-          <MaterialIcons name="accessibility-new" size={22} color="#58a6ff" />
+          <MaterialIcons name="accessibility-new" size={22} color="#409cff" />
         </View>
         <View style={styles.settingsText}>
           <Text style={styles.settingsTitle}>Accessibility</Text>
           <Text style={styles.settingsDetail}>Contrast, voice, left-handed, vibration, weight step</Text>
         </View>
-        <MaterialIcons name="chevron-right" size={22} color="#8b949e" />
+        <MaterialIcons name="chevron-right" size={22} color="#98989f" />
       </GlassPressable>
 
       <GlassCard style={styles.settingsRow} accessible accessibilityLabel={`Sync. ${online ? 'Online' : 'Offline'}. Last synced ${formatAgo(lastSyncedAt)}. ${pending} changes waiting.`}>
         <View style={[styles.settingsIcon, !online && styles.settingsIconWarn]}>
-          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? '#58a6ff' : '#d29922'} />
+          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? '#409cff' : '#ff9f0a'} />
         </View>
         <View style={styles.settingsText}>
           <Text style={styles.settingsTitle}>Sync</Text>
@@ -123,7 +123,7 @@ export default function Account({ session }: AccountProps) {
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
+    gap: 16,
     paddingBottom: TAB_SCREEN_BOTTOM_PADDING,
   },
   card: {
@@ -139,25 +139,24 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(88, 166, 255, 0.15)',
+    backgroundColor: '#192c40',
     borderWidth: 1,
-    borderColor: 'rgba(88, 166, 255, 0.4)',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#58a6ff',
+    color: '#409cff',
     fontSize: 22,
     fontFamily: 'Montserrat_900Black',
   },
   profileDetails: {
     flex: 1,
-    gap: 4,
+    gap: 6,
   },
   emailText: {
-    color: '#f0f6fc',
-    fontSize: 16,
-    fontFamily: 'Montserrat_700Bold',
+    color: '#ffffff',
+    ...typography.title,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -168,16 +167,16 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#3fb950',
+    backgroundColor: '#30d158',
   },
   statusText: {
-    color: '#3fb950',
-    fontSize: 12,
-    fontFamily: 'Montserrat_400Regular',
+    color: '#30d158',
+    ...typography.caption,
+    fontSize: 13,
   },
   divider: {
     height: 1,
-    backgroundColor: '#30363d',
+    backgroundColor: '#38383a',
   },
   infoRow: {
     flexDirection: 'row',
@@ -188,24 +187,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoLabel: {
-    color: '#8b949e',
+    color: '#98989f',
     fontSize: 11,
     fontFamily: 'Montserrat_700Bold',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   infoValue: {
-    color: '#c9d1d9',
-    fontSize: 13,
-    fontFamily: 'Montserrat_400Regular',
-    marginTop: 2,
+    color: '#e5e5ea',
+    ...typography.detail,
+    marginTop: 4,
   },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 72,
-    paddingHorizontal: 14,
+    gap: 14,
+    minHeight: 80,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   settingsIcon: {
     width: 42,
@@ -213,12 +212,12 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(88, 166, 255, 0.14)',
+    backgroundColor: '#192a3d',
   },
-  settingsIconWarn: { backgroundColor: 'rgba(210, 153, 34, 0.16)' },
-  settingsText: { flex: 1, gap: 2 },
-  settingsTitle: { color: '#f0f6fc', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  settingsDetail: { color: '#8b949e', fontSize: 12, fontFamily: 'Montserrat_400Regular' },
+  settingsIconWarn: { backgroundColor: '#40311b' },
+  settingsText: { flex: 1, gap: 4 },
+  settingsTitle: { color: '#ffffff', ...typography.title },
+  settingsDetail: { color: '#98989f', ...typography.detail },
   signOutButton: {
     marginTop: 6,
   },

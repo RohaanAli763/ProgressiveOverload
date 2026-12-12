@@ -31,7 +31,7 @@ export default function WorkoutSummary({
         <View style={styles.card}>
           <Sheen radius={28} />
           <View style={styles.trophy}>
-            <MaterialIcons name="emoji-events" size={40} color="#e3b341" />
+            <MaterialIcons name="emoji-events" size={40} color="#ffd60a" />
           </View>
           <Text style={styles.title} accessibilityRole="header">
             Workout done
@@ -43,7 +43,7 @@ export default function WorkoutSummary({
 
           {prCount > 0 && (
             <View style={styles.prRow} accessible accessibilityLabel={`${prCount} new personal ${prCount === 1 ? 'record' : 'records'}`}>
-              <MaterialIcons name="emoji-events" size={18} color="#e3b341" />
+              <MaterialIcons name="emoji-events" size={18} color="#ffd60a" />
               <Text style={styles.prText}>
                 {prCount} NEW {prCount === 1 ? 'PR' : 'PRS'}
               </Text>
@@ -53,7 +53,7 @@ export default function WorkoutSummary({
           <View style={styles.grid}>
             {stats.map((st) => (
               <View key={st.key} style={styles.stat} accessible accessibilityLabel={st.spoken}>
-                <MaterialIcons name={st.icon} size={18} color="#58a6ff" />
+                <MaterialIcons name={st.icon} size={18} color="#409cff" />
                 <Text style={styles.statValue} maxFontSizeMultiplier={1.4}>
                   {st.value}
                 </Text>
@@ -81,18 +81,17 @@ export default function WorkoutSummary({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(1, 4, 9, 0.72)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
   card: {
     width: '100%',
-    backgroundColor: 'rgba(16, 23, 31, 0.97)',
+    backgroundColor: '#050403',
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.10)',
-    borderTopColor: 'rgba(240, 246, 252, 0.22)',
+    borderColor: 'transparent',
     padding: 22,
     alignItems: 'center',
     gap: 6,
@@ -104,19 +103,18 @@ const styles = StyleSheet.create({
     borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(227, 179, 65, 0.14)',
+    backgroundColor: '#3c361b',
     borderWidth: 1,
-    borderColor: 'rgba(227, 179, 65, 0.45)',
-    borderTopColor: 'rgba(255, 223, 140, 0.7)',
+    borderColor: 'transparent',
   },
   title: {
-    color: '#f0f6fc',
+    color: '#ffffff',
     fontSize: 28,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,
     marginTop: 8,
   },
-  subtitle: { color: '#8b949e', fontSize: 13, fontFamily: 'Montserrat_400Regular', marginBottom: 8 },
+  subtitle: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', marginBottom: 8 },
   prRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -124,27 +122,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 99,
-    backgroundColor: 'rgba(227, 179, 65, 0.14)',
+    backgroundColor: '#3c361b',
     borderWidth: 1,
-    borderColor: 'rgba(227, 179, 65, 0.55)',
+    borderColor: 'transparent',
     marginBottom: 8,
   },
-  prText: { color: '#e3b341', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
+  prText: { color: '#ffd60a', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, width: '100%', marginBottom: 8 },
   stat: {
     flexGrow: 1,
     flexBasis: '45%',
-    backgroundColor: 'rgba(240, 246, 252, 0.05)',
+    backgroundColor: '#2c2c2e',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(240, 246, 252, 0.09)',
-    borderTopColor: 'rgba(240, 246, 252, 0.16)',
+    borderColor: 'transparent',
     paddingVertical: 16,
     alignItems: 'center',
     gap: 4,
   },
-  statValue: { color: '#f0f6fc', fontSize: 26, fontFamily: 'Montserrat_900Black' },
-  statLabel: { color: '#8b949e', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
+  statValue: { color: '#ffffff', fontSize: 26, fontFamily: 'Montserrat_900Black' },
+  statLabel: { color: '#98989f', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
   btn: { alignSelf: 'stretch', marginTop: 4 },
   btnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
 });

@@ -4,6 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import type { ExerciseSet, WorkoutDay } from '../screens/Home';
 import type { SetLog } from '../lib/progress';
+import type { FoodEntry, NutritionProfile } from '../lib/nutrition';
+import {
+  deleteFoodEntry,
+  fetchFoodEntriesOrNull,
+  fetchNutritionProfileOrNull,
+  upsertFoodEntry,
+  upsertNutritionProfile,
+} from './nutritionService';
 import {
   deleteSingleSet,
   deleteWorkoutDay,
@@ -16,17 +24,22 @@ import {
   upsertSingleSet,
 } from './workoutService';
 import {
+  applyPendingFood,
   applyPendingToDays,
   assignIds,
   dependentsOf,
   enqueueDelete,
   enqueueDeleteDay,
+  enqueueDeleteFood,
+  enqueueSaveFood,
+  enqueueSaveGoal,
   enqueueSaveDay,
   enqueueUpsert,
   makeUuid,
   mergePendingLogs,
   parseQueue,
   pendingLogs,
+  pendingProfile,
   predictedCommits,
   recordFailure,
   remapIds,
@@ -52,6 +65,7 @@ const keys = (user: string) => ({
   logs: `gymyaki.${user}.setLogs`,
   commits: `gymyaki.${user}.commits`,
   syncedAt: `gymyaki.${user}.syncedAt`,
+  nutrition: `gymyaki.${user}.nutrition`,
 });
 
 let user = 'anon';
@@ -326,6 +340,25 @@ export function deleteDay(day: WorkoutDay) {
   push(enqueueDeleteDay(queue, { id: uid(), day, createdAt: nowIso() }, inFlightId));
 }
 
+// ── Food (calorie tracking) ────────────────────────────────────────────────────
+
+let foodChanges = 0; // local edits, so a slow refresh doesn't overwrite a newer one
+
+export function saveFood(food: FoodEntry) {
+  foodChanges += 1;
+  push(enqueueSaveFood(queue, { id: uid(), food, createdAt: nowIso() }, inFlightId));
+}
+
+export function deleteFood(food: FoodEntry) {
+  foodChanges += 1;
+  push(enqueueDeleteFood(queue, { id: uid(), foodId: food.id, name: food.name, createdAt: nowIso() }, inFlightId));
+}
+
+export function saveNutritionProfile(profile: NutritionProfile) {
+  foodChanges += 1;
+  push(enqueueSaveGoal(queue, { id: uid(), profile, createdAt: nowIso() }, inFlightId));
+}
+
 // ── Flush ─────────────────────────────────────────────────────────────────────
 
 async function send(w: QueuedWrite): Promise<boolean> {
@@ -349,6 +382,12 @@ async function send(w: QueuedWrite): Promise<boolean> {
       return syncWorkoutDay(w.day, ids);
     case 'deleteDay':
       return deleteWorkoutDay(resolveId(ids, w.dayId));
+    case 'saveFood':
+      return upsertFoodEntry(w.food);
+    case 'deleteFood':
+      return deleteFoodEntry(w.foodId);
+    case 'saveGoal':
+      return upsertNutritionProfile(w.profile);
   }
 }
 
@@ -471,6 +510,38 @@ export async function refreshWorkoutDays(): Promise<WorkoutDay[] | null> {
   const merged = applyPendingToDays(fresh, queue, ids);
   cacheWorkoutDays(merged);
   return merged;
+}
+
+export type NutritionData = { entries: FoodEntry[]; profile: NutritionProfile | null };
+
+// Null when nothing has ever been loaded or saved on this phone (so "no goal" isn't known yet).
+export async function loadCachedNutrition(): Promise<NutritionData | null> {
+  const data = await readJson<NutritionData | null>(keys(user).nutrition, null);
+  if (!data && !queue.some((w) => w.kind === 'saveFood' || w.kind === 'saveGoal')) return null;
+  return {
+    entries: applyPendingFood(data?.entries ?? [], queue),
+    profile: pendingProfile(queue) ?? data?.profile ?? null,
+  };
+}
+
+export function cacheNutrition(data: NutritionData) {
+  store(keys(user).nutrition, data);
+}
+
+// Food since a date plus the goal, with waiting changes on top, saved on the phone. Null when the
+// server can't be reached or something was changed meanwhile (keep what's on screen).
+export async function refreshNutrition(since: string): Promise<NutritionData | null> {
+  const changesBefore = foodChanges;
+  await flush();
+  const [entries, goal] = await Promise.all([fetchFoodEntriesOrNull(since), fetchNutritionProfileOrNull()]);
+  if (!entries || !goal) {
+    await refreshOnline();
+    return null;
+  }
+  if (foodChanges !== changesBefore) return null;
+  const data = { entries: applyPendingFood(entries, queue), profile: pendingProfile(queue) ?? goal.profile };
+  cacheNutrition(data);
+  return data;
 }
 
 function exerciseNames(days: WorkoutDay[]): (id: string) => string | null {

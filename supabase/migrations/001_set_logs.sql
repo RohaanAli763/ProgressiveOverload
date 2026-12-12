@@ -6,7 +6,7 @@
 -- Apply by hand in the Supabase SQL editor.
 
 create table if not exists public.set_logs (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default gen_random_uuid(),~
   user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
   exercise_id uuid not null references public.exercises(id) on delete cascade,
   set_id uuid references public.exercise_sets(id) on delete set null,
