@@ -9,7 +9,7 @@ export type ModelPoint = readonly [number, number, number];
 export type MuscleAnchor = LabelAnchor & { id: Muscle; point: ModelPoint };
 
 const labelOffsets: Partial<Record<Muscle, Point>> = {
-  core: { x: 0, y: 19 },
+  abs: { x: 0, y: 19 },
   'lower-back': { x: 0, y: 20 },
   glutes: { x: 18, y: 19 },
 };

@@ -24,7 +24,8 @@ const frontAnchors: AnchorSpec[] = [
   ['biceps', [-0.29, 1.22, -0.002], 'outside'],
   ['forearms', [0.33, 0.98, 0.016], 'outside'],
   ['chest', [0.035, 1.33, 0.115], 'inside'],
-  ['core', [0, 1.13, 0.123], 'inside'],
+  ['abs', [0, 1.13, 0.123], 'inside'],
+  ['obliques', [-0.125, 1.105, 0.066], 'outside'],
   ['quads', [-0.11, 0.64, 0.085], 'outside'],
   ['calves', [0.115, 0.29, 0.012], 'outside'],
 ];

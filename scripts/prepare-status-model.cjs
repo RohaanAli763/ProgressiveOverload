@@ -19,10 +19,12 @@ function regionScores(x, y, z, mesh) {
   const upperArm = interval(side, 0.23, 0.50);
   const torso = Math.min(upperBody, 0.23 - side, 1.49 - y);
   const chestLine = y - (1.27 + 0.08 * side);
+  const abEdge = 0.077 + 0.07 * (y - 1.13) - 0.2 * (y - 1.13) ** 2;
   const upperBackLine = y - (1.31 + 0.36 * side);
   const latLine = Math.min(side - 0.077, y - 1.08);
   // The shoulder overlaps the adjacent torso and arm rules, so give it priority.
   const shoulder = Math.min(interval(side, 0.161, 0.32), y - 1.34);
+  const frontCore = Math.min(torso, z, -chestLine, -shoulder);
   const rules = [
     ['glutes', Math.min(hips, -0.028 - z)],
     ['trunks', Math.min(hips, z + 0.028)],
@@ -34,7 +36,8 @@ function regionScores(x, y, z, mesh) {
     ['triceps', Math.min(upperBody, upperArm, -0.067 - z, -shoulder)],
     ['forearms', Math.min(upperBody, interval(side, 0.50, 0.72))],
     ['chest', Math.min(torso, z, chestLine, -shoulder)],
-    ['core', Math.min(torso, z, -chestLine, -shoulder)],
+    ['abs', Math.min(frontCore, abEdge - side)],
+    ['obliques', Math.min(frontCore, side - abEdge)],
     ['upper-back', Math.min(torso, -z, upperBackLine, -shoulder)],
     ['lats', Math.min(torso, -z, -upperBackLine, latLine, -shoulder)],
     ['lower-back', Math.min(torso, -z, -upperBackLine, -latLine, -shoulder)],

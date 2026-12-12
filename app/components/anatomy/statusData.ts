@@ -2,9 +2,9 @@ import { colors } from '../../theme/glass';
 
 export const muscleNames = {
   chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps',
-  forearms: 'Forearms', core: 'Abs & obliques', 'upper-back': 'Upper back & traps',
+  forearms: 'Forearms', abs: 'Abs', 'upper-back': 'Upper back & traps',
   lats: 'Lats', 'lower-back': 'Lower back', glutes: 'Glutes', quads: 'Quads',
-  hamstrings: 'Hamstrings', calves: 'Calves',
+  hamstrings: 'Hamstrings', calves: 'Calves', obliques: 'Obliques',
 } as const;
 
 export type Muscle = keyof typeof muscleNames;
@@ -37,7 +37,8 @@ const sampleExercises: Record<Muscle, [string, string]> = {
   biceps: ['Barbell curl', 'Incline curl'],
   triceps: ['Cable pushdown', 'Overhead extension'],
   forearms: ['Wrist curl', 'Reverse curl'],
-  core: ['Cable crunch', 'Weighted crunch'],
+  abs: ['Cable crunch', 'Weighted crunch'],
+  obliques: ['Dumbbell side bend', 'Cable woodchop'],
   'upper-back': ['Cable row', 'Dumbbell shrug'],
   lats: ['Lat pulldown', 'Single arm pulldown'],
   'lower-back': ['Back extension', 'Good morning'],

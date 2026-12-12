@@ -132,14 +132,6 @@ export default function Status() {
         <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Training status</Text>
         <Text style={[styles.muted, { color: palette.muted }]}>Drag to turn. Pinch to zoom. Tap a muscle for progress.</Text>
       </View>
-      <View style={styles.legend}>
-        {(Object.keys(statusLabels) as ProgressStatus[]).map((status) => (
-          <View key={status} style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: statusColors[status] }]} />
-            <Text style={[styles.small, { color: palette.text }]}>{statusLabels[status]}</Text>
-          </View>
-        ))}
-      </View>
         <View testID="status-enclosure" style={styles.stage} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           <View style={[StyleSheet.absoluteFill, styles.canvasClip]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {hasGraphics ? <ModelBoundary>
@@ -154,6 +146,14 @@ export default function Status() {
           </View>
           {hasGraphics && <View style={StyleSheet.absoluteFill} {...responder.panHandlers} />}
           {showLabels && <StatusLabels anchors={projection.labels} width={width} height={STAGE_HEIGHT} onSelect={openProgress} />}
+          <View style={styles.legend} pointerEvents="none">
+            {(Object.keys(statusLabels) as ProgressStatus[]).map((status) => (
+              <View key={status} style={styles.legendItem}>
+                <View style={[styles.dot, { backgroundColor: statusColors[status] }]} />
+                <Text style={[styles.small, { color: palette.text }]}>{statusLabels[status]}</Text>
+              </View>
+            ))}
+          </View>
           {hasGraphics && <Pressable accessibilityRole="button" accessibilityLabel="Labels" accessibilityState={{ selected: showLabels }}
             onPress={() => setShowLabels(!showLabels)}
             style={({ pressed }) => [styles.labelsToggle, showLabels && styles.labelsActive, pressed && styles.pressed]}>
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.extraBold, fontSize: 23, lineHeight: 29 },
   muted: { ...typography.detail, color: colors.muted },
   small: { ...typography.caption, fontFamily: fonts.bold },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 },
+  legend: { position: 'absolute', left: 12, top: 12, gap: 3 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   stage: { height: STAGE_HEIGHT, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: '#101012' },
