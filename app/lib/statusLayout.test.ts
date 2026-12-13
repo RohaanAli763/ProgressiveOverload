@@ -1,21 +1,12 @@
-import { clampPopup, placeMuscleLabels, placePopup, popupConnector, popupHeightLimit } from './statusLayout';
+import { centerPopup, clampPopup, placeMuscleLabels, popupConnector } from './statusLayout';
 
 const stage = { width: 360, height: 490 };
 const card = { width: 310, height: 350 };
 
-test('a lower muscle opens the card above it without extending the enclosure', () => {
-  const anchor = { x: 175, y: 416 };
-  const popup = placePopup(anchor, card, stage);
-  expect(popup.y).toBe(49);
-  expect(popupConnector(anchor, popup)).toEqual({ x: 175, y: 399 });
-});
-
-test('a centered muscle leaves space for its connector on a narrow stage', () => {
-  const anchor = { x: 175, y: 245 };
-  const height = popupHeightLimit(anchor, card.width, stage);
-  const popup = placePopup(anchor, { ...card, height }, stage);
-  expect(popupConnector(anchor, popup)).toEqual({ x: 175, y: 228 });
-  expect(popup.y + popup.height).toBeLessThan(anchor.y);
+test('cards open at the center with the full height available even for lower muscles', () => {
+  const popup = centerPopup({ ...card, height: 450 }, stage);
+  expect(popup).toEqual({ x: 25, y: 20, width: 310, height: 450 });
+  expect(popupConnector({ x: 175, y: 480 }, popup)).toEqual({ x: 175, y: 470 });
 });
 
 test('dragging beyond either corner clamps the entire card inside the stage', () => {

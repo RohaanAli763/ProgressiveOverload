@@ -11,11 +11,16 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { WorkoutDay, MuscleGroup, Exercise } from './Home';
 import { GlassButton, GlassCard, GlassIconButton, GlassPressable, Sheen } from '../components/ui/Glass';
+import { muscleIds, muscleNames, type Muscle } from '../components/anatomy/statusData';
+import { muscleForGroupName } from '../lib/statusProgress';
+import { useA11y } from '../accessibility/A11yContext';
+import { colors, glass, radii, typography } from '../theme/glass';
 
 interface AddWorkoutProps {
   initialWorkoutDay?: WorkoutDay | null;
@@ -24,7 +29,11 @@ interface AddWorkoutProps {
   existingNames?: string[]; // other routines' names (the database needs them to be unique)
 }
 
+const groupOptions = [...muscleIds].sort((a, b) => muscleNames[a].localeCompare(muscleNames[b]));
+
 export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existingNames = [] }: AddWorkoutProps) {
+  const { height } = useWindowDimensions();
+  const { colors: palette } = useA11y();
   const [name, setName] = useState(initialWorkoutDay?.name ?? '');
   const [note, setNote] = useState(initialWorkoutDay?.note ?? '');
   const [isSaving, setIsSaving] = useState(false);
@@ -43,34 +52,37 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
   // Muscle Group Modal State
   const [isMgModalVisible, setIsMgModalVisible] = useState(false);
   const [editingMgIdForName, setEditingMgIdForName] = useState<string | null>(null);
-  const [modalMgName, setModalMgName] = useState('');
+  const [selectedMuscle, setSelectedMuscle] = useState<Muscle | null>(null);
+  const groupBeingEdited = muscleGroups.find((mg) => mg.id === editingMgIdForName);
+  const takenMuscles = new Set(muscleGroups.filter((mg) => mg.id !== editingMgIdForName)
+    .map((mg) => muscleForGroupName(mg.name)));
 
   // Open modal to Add Muscle Group
   const openAddMgModal = () => {
+    Keyboard.dismiss();
     setEditingMgIdForName(null);
-    setModalMgName('');
+    setSelectedMuscle(null);
     setIsMgModalVisible(true);
   };
 
   // Open modal to Edit Muscle Group Name
   const openEditMgModal = (mg: MuscleGroup) => {
+    Keyboard.dismiss();
     setEditingMgIdForName(mg.id);
-    setModalMgName(mg.name);
+    setSelectedMuscle(muscleForGroupName(mg.name) ?? null);
     setIsMgModalVisible(true);
   };
 
   // Save Muscle Group Name (Add or Edit)
   const saveMuscleGroup = () => {
-    if (!modalMgName.trim()) {
-      Alert.alert('Validation Error', 'Please enter a muscle group name.');
-      return;
-    }
+    if (!selectedMuscle || takenMuscles.has(selectedMuscle)) return;
+    const groupName = muscleNames[selectedMuscle];
 
     if (editingMgIdForName) {
       // Edit Mode
       setMuscleGroups((prev) =>
         prev.map((mg) =>
-          mg.id === editingMgIdForName ? { ...mg, name: modalMgName.trim() } : mg
+          mg.id === editingMgIdForName ? { ...mg, name: groupName } : mg
         )
       );
     } else {
@@ -80,7 +92,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
         ...prev,
         {
           id: newMgId,
-          name: modalMgName.trim(),
+          name: groupName,
           exercises: [],
         },
       ]);
@@ -343,7 +355,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
             </View>
             <Text style={styles.emptyStateTitle}>Workout is empty</Text>
             <Text style={styles.emptyStateSubtitle}>
-              Tap here to add a muscle group (like Chest or Legs) to begin building your workout structure.
+              Tap here to add a muscle group (like Chest or Quads) to begin building your workout structure.
             </Text>
           </GlassPressable>
         ) : (
@@ -469,47 +481,47 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
         animationType="slide"
         onRequestClose={() => setIsMgModalVisible(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
-          style={styles.modalOverlay}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 20 : 0}
-        >
-          {/* Backdrop — tap outside to close */}
+        <View style={styles.modalOverlay}>
           <Pressable
             style={StyleSheet.absoluteFill}
             accessibilityRole="button"
             accessibilityLabel="Close"
-            onPress={() => {
-              Keyboard.dismiss();
-              setIsMgModalVisible(false);
-            }}
+            onPress={() => setIsMgModalVisible(false)}
           />
 
-          {/* Card — tap inside dismisses keyboard only */}
-          <Pressable style={styles.modalContent} onPress={Keyboard.dismiss}>
-            <Sheen radius={28} />
+          <View style={[styles.modalContent, { backgroundColor: palette.surface }]} accessibilityViewIsModal>
             <Text style={styles.modalTitle} accessibilityRole="header">
               {editingMgIdForName ? 'Rename Muscle Group' : 'Add Muscle Group'}
             </Text>
-
-            <View style={styles.modalInputGroup}>
-              <Text style={styles.modalLabel}>Muscle Group Name</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={modalMgName}
-                onChangeText={setModalMgName}
-                placeholder="e.g. Chest"
-                placeholderTextColor="#8e8e93"
-                autoFocus
-              />
-            </View>
+            {groupBeingEdited && !muscleForGroupName(groupBeingEdited.name) && (
+              <Text style={[typography.detail, { color: palette.muted }]}>Current group: {groupBeingEdited.name}</Text>
+            )}
+            <ScrollView style={[styles.groupPicker, { maxHeight: Math.min(336, height * 0.46) }]}
+              nestedScrollEnabled accessibilityRole="radiogroup" accessibilityLabel="Muscle groups">
+              {groupOptions.map((id) => {
+                const disabled = takenMuscles.has(id);
+                const selected = selectedMuscle === id;
+                return (
+                  <Pressable key={id} accessibilityRole="radio"
+                    accessibilityLabel={disabled ? `${muscleNames[id]}, already added` : muscleNames[id]}
+                    accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled}
+                    onPress={() => setSelectedMuscle(id)}
+                    style={({ pressed }) => [styles.groupOption, selected && styles.groupOptionSelected, pressed && styles.pressed]}>
+                    <Text style={[styles.groupOptionText, { color: disabled ? palette.muted : palette.text }]}>{muscleNames[id]}</Text>
+                    {disabled ? <Text style={[typography.caption, { color: palette.muted }]}>Added</Text>
+                      : selected ? <MaterialIcons name="check" size={22} color={colors.actionBright} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             <View style={styles.modalActions}>
               <GlassButton label="Cancel" variant="glass" onPress={() => setIsMgModalVisible(false)} style={styles.modalBtn} />
-              <GlassButton label="Done" icon="check" variant="primary" onPress={saveMuscleGroup} style={styles.modalBtn} />
+              <GlassButton label="Done" icon="check" variant="primary" onPress={saveMuscleGroup}
+                disabled={!selectedMuscle || takenMuscles.has(selectedMuscle)} style={styles.modalBtn} />
             </View>
-          </Pressable>
-        </KeyboardAvoidingView>
+          </View>
+        </View>
       </Modal>
 
       {/* Add/Edit Exercise Modal */}
@@ -942,6 +954,10 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
+  groupPicker: { flexGrow: 0, backgroundColor: glass.fillSubtle, borderRadius: radii.md },
+  groupOption: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  groupOptionSelected: { backgroundColor: glass.actionFill },
+  groupOptionText: { ...typography.body, flex: 1 },
   modalBtn: { flex: 1 },
   savingOverlay: {
     position: 'absolute',

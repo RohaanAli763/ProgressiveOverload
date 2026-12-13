@@ -8,19 +8,23 @@ export const muscleNames = {
 } as const;
 
 export type Muscle = keyof typeof muscleNames;
-export type ProgressStatus = 'on-track' | 'below-goal' | 'untargeted';
+export type ProgressStatus = 'on-track' | 'below-goal' | 'untargeted' | 'logged' | 'unlogged' | 'loading' | 'unavailable';
 export const statusLabels = {
-  'on-track': 'On track', 'below-goal': 'Below goal', untargeted: 'Not targeted',
+  'on-track': 'On track', 'below-goal': 'Declining', untargeted: 'Not targeted',
+  logged: 'Needs another session', unlogged: 'No logs yet', loading: 'Loading history', unavailable: 'History unavailable',
 } satisfies Record<ProgressStatus, string>;
 export const statusColors = {
-  'on-track': colors.actionBright, 'below-goal': colors.danger, untargeted: colors.warn,
+  'on-track': '#88d8ac', 'below-goal': '#f58e90', untargeted: '#f5bb81',
+  logged: colors.muted, unlogged: colors.muted, loading: colors.muted, unavailable: colors.muted,
 } satisfies Record<ProgressStatus, string>;
 
 export type ProgressChart = {
   id: string;
   exercise: string;
   unit: string;
-  goal: number;
+  goal?: number;
+  routine?: string;
+  metric?: string;
   points: { label: string; value: number }[];
 };
 
@@ -47,6 +51,8 @@ const sampleExercises: Record<Muscle, [string, string]> = {
   hamstrings: ['Romanian deadlift', 'Leg curl'],
   calves: ['Standing calf raise', 'Seated calf raise'],
 };
+
+export const placeholderSuggestion = 'For example: maintain your current weight next session.';
 
 export const muscleIds = Object.keys(muscleNames) as Muscle[];
 export function isMuscle(name: string): name is Muscle {

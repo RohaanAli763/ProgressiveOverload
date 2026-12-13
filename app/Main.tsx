@@ -345,9 +345,9 @@ export default function Main({ session }: MainProps) {
                   onSelectDay={handleSelectDay}
                 />
               ) : activeTab === 'history' ? (
-                <History />
+                <History workoutDays={workoutDays} />
               ) : activeTab === 'status' ? (
-                <Status />
+                <Status workoutDays={workoutDays} routinesReady={daysLoaded} />
               ) : (
                 <Account session={session} />
               )}

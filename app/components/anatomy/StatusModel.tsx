@@ -3,7 +3,7 @@ import { Asset } from 'expo-asset';
 import { useLoader, useThree } from '@react-three/fiber';
 import React, { Suspense, useEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
-import { Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, Vector2, Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, SRGBColorSpace, TextureLoader, Vector2, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { isMuscle, statusColors, type Muscle, type ProgressStatus } from './statusData';
 import StatusCanvas from './StatusCanvas';
@@ -11,34 +11,47 @@ import type { Point } from '../../lib/statusLayout';
 import type { ModelPoint, MuscleAnchor } from './StatusLabels';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro static asset
-const file = require('../../../assets/anatomy/lucius.glb') as number;
+const file = require('../../../assets/anatomy/atlas.glb') as number;
+const fibers = require('../../../assets/anatomy/atlas.jpg') as number;
+const textureSource = Platform.OS === 'web' ? Asset.fromModule(fibers).uri : fibers;
 const source = Platform.OS === 'web' ? Asset.fromModule(file).uri : file;
 const seamPrefix = 'seam-';
+
+// Expo loads the separate image without the browser-only glTF Blob path.
+class FiberMapLoader extends TextureLoader {
+  override load(...[url, loaded, progress, error]: Parameters<TextureLoader['load']>) {
+    return super.load(url, (map) => {
+      map.flipY = false;
+      map.colorSpace = SRGBColorSpace;
+      loaded?.(map);
+    }, progress, error);
+  }
+}
 
 export type PickMuscle = (x: number, y: number) => { id: Muscle; point: ModelPoint } | null;
 
 type AnchorSpec = [Muscle, ModelPoint, MuscleAnchor['placement']];
-// Points are on the posed Lucius model, before camera rotation and zoom.
+// Raycast surface points on Atlas V4, before camera rotation and zoom.
 const frontAnchors: AnchorSpec[] = [
-  ['shoulders', [0.27, 1.43, 0.07], 'outside'],
-  ['biceps', [-0.29, 1.22, -0.002], 'outside'],
-  ['forearms', [0.33, 0.98, 0.016], 'outside'],
-  ['chest', [0.035, 1.33, 0.115], 'inside'],
-  ['abs', [0, 1.13, 0.123], 'inside'],
-  ['obliques', [-0.125, 1.105, 0.066], 'outside'],
-  ['quads', [-0.11, 0.64, 0.085], 'outside'],
-  ['calves', [0.115, 0.29, 0.012], 'outside'],
+  ['shoulders', [0.2444, 1.4852, 0.0996], 'outside'],
+  ['biceps', [-0.282, 1.3348, 0.1055], 'outside'],
+  ['forearms', [0.314, 1.128, 0.0792], 'outside'],
+  ['chest', [0, 1.4288, 0.1494], 'inside'],
+  ['abs', [0, 1.2408, 0.1314], 'inside'],
+  ['obliques', [-0.1053, 1.222, 0.1216], 'outside'],
+  ['quads', [-0.1128, 0.7708, 0.1528], 'outside'],
+  ['calves', [0.1504, 0.376, 0.0671], 'outside'],
 ];
 const backAnchors: AnchorSpec[] = [
-  ['shoulders', [-0.27, 1.43, -0.14], 'outside'],
-  ['triceps', [-0.30, 1.22, -0.148], 'outside'],
-  ['forearms', [0.33, 0.98, -0.113], 'outside'],
-  ['upper-back', [0, 1.39, -0.173], 'inside'],
-  ['lats', [0.14, 1.22, -0.124], 'outside'],
-  ['lower-back', [0, 1.115, -0.145], 'inside'],
-  ['glutes', [-0.05, 0.86, -0.121], 'inside'],
-  ['hamstrings', [0.105, 0.63, -0.091], 'outside'],
-  ['calves', [-0.115, 0.29, -0.119], 'outside'],
+  ['shoulders', [-0.2444, 1.4852, -0.0847], 'outside'],
+  ['triceps', [-0.282, 1.3348, -0.0602], 'outside'],
+  ['forearms', [0.314, 1.128, -0.0232], 'outside'],
+  ['upper-back', [0, 1.4476, -0.0821], 'inside'],
+  ['lats', [0.1203, 1.2972, -0.0918], 'outside'],
+  ['lower-back', [0, 1.1844, -0.0636], 'inside'],
+  ['glutes', [-0.0846, 1.0152, -0.0996], 'inside'],
+  ['hamstrings', [0.1128, 0.7708, -0.0473], 'outside'],
+  ['calves', [-0.1504, 0.376, -0.0724], 'outside'],
 ];
 
 type ModelProps = {
@@ -62,17 +75,18 @@ export default function StatusViewer(props: ModelProps) {
 
 function StatusModel({ rotation, zoom, selected, statuses, registerPick, showLabels, selectedPoint, onProject }: ModelProps) {
   const { scene } = useLoader(GLTFLoader, source as string);
+  const texture = useLoader(FiberMapLoader, textureSource as string);
   const { camera, size, invalidate } = useThree();
   const model = useMemo(() => {
     const copy = scene.clone();
     copy.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.material = object.name.startsWith(seamPrefix)
-        ? new MeshBasicMaterial({ color: '#a7aaae', toneMapped: false })
-        : new MeshStandardMaterial({ roughness: 0.83 });
+        ? new MeshBasicMaterial({ color: '#ccd2d3', toneMapped: false })
+        : new MeshStandardMaterial({ map: texture, roughness: 0.78, toneMapped: false });
     });
     return copy;
-  }, [scene]);
+  }, [scene, texture]);
 
   useEffect(() => () => {
     model.traverse((object) => {
@@ -85,9 +99,9 @@ function StatusModel({ rotation, zoom, selected, statuses, registerPick, showLab
       if (!(object instanceof Mesh) || object.name.startsWith(seamPrefix)) return;
       const material = object.material as MeshStandardMaterial;
       const name = object.name;
-      material.color.set(isMuscle(name) ? statusColors[statuses[name]] :
-        name === 'trunks' ? '#343940' : name === 'hair' ? '#4a4e54' : '#aeb3bd');
-      if (name === selected) material.color.multiplyScalar(1.35);
+      // Restore luminance lost when multiplying the grey fiber map by a tint.
+      material.color.set(isMuscle(name) ? statusColors[statuses[name]] : '#dadcde')
+        .multiplyScalar(name === selected ? 2.5 : 1.85);
     });
     invalidate();
   }, [model, statuses, selected, invalidate]);
@@ -118,11 +132,11 @@ function StatusModel({ rotation, zoom, selected, statuses, registerPick, showLab
 
   return (
     <>
-      <ambientLight intensity={1.6} />
-      <directionalLight position={[3, 4, 4]} intensity={2.0} />
-      <directionalLight position={[-3, 2, -4]} intensity={1.5} />
-      <group rotation={[0, rotation, 0]} position={[0, 0.07, 0]} scale={zoom * 0.93}>
-        <primitive object={model} position={[0, -0.92, 0]} />
+      <ambientLight intensity={1.45} />
+      <directionalLight position={[-3, 5, 4]} intensity={3.2} />
+      <directionalLight position={[3, 4, -4]} intensity={3.1} />
+      <group rotation={[0, rotation, 0]} position={[0, 0.105, 0]} scale={zoom * 0.94}>
+        <primitive object={model} position={[0, -0.94, 0]} />
       </group>
     </>
   );

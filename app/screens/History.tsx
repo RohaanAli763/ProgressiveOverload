@@ -8,7 +8,11 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { getImprovements, getSetLogs } from '../services/offlineSync';
+import { getIdMap, getImprovements, getSetLogs } from '../services/offlineSync';
+import type { WorkoutDay } from './Home';
+import { indexHistory, recentActivity, type ImprovementLog } from '../lib/history';
+import { formatValue } from '../lib/wheel';
+import HistoryGroup from '../components/HistoryGroup';
 import ProgressOverview from '../components/ProgressOverview';
 import { weekStats, type SetLog } from '../lib/progress';
 import { buildCommitMap, getContributionColor, toLocalDateStr } from '../lib/commits';
@@ -20,15 +24,6 @@ import { colors, fonts, glass, radii, TAB_SCREEN_BOTTOM_PADDING } from '../theme
 const cellColor = (count: number) => (count === 0 ? '#2c2c2e' : getContributionColor(count));
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface ImprovementLog {
-  id: string;
-  weight: number | null;
-  reps: number | null;
-  logged_at: string;
-  exercises: { name: string } | null;
-  pending?: boolean; // predicted from a workout that hasn't synced yet
-}
 
 interface GridDay {
   date: Date;
@@ -334,7 +329,7 @@ const mg = StyleSheet.create({
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
-export default function History() {
+export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) {
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<ImprovementLog[]>([]);
   const [history, setHistory] = useState<SetLog[]>([]);
@@ -389,18 +384,8 @@ export default function History() {
     else setViewMonth((m) => m + 1);
   };
 
-  // Grouped activity feed
-  const groupedLogs = React.useMemo(() => {
-    const groups: Record<string, ImprovementLog[]> = {};
-    logs.forEach((log) => {
-      const dateHeader = new Date(log.logged_at).toLocaleDateString(undefined, {
-        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-      });
-      if (!groups[dateHeader]) groups[dateHeader] = [];
-      groups[dateHeader].push(log);
-    });
-    return groups;
-  }, [logs]);
+  const index = React.useMemo(() => indexHistory(workoutDays, history, getIdMap()), [workoutDays, history]);
+  const activity = React.useMemo(() => recentActivity(index, logs), [index, logs]);
 
   // Overall stats
   const totalImprovements = logs.length;
@@ -455,20 +440,9 @@ export default function History() {
       </View>
 
       {section === 'progress' ? (
-        <ProgressOverview logs={history} />
+        <ProgressOverview index={index} />
       ) : (
         <>
-        {/* ── Overall Stats ── */}
-        <View style={s.statsGrid}>
-          {stats.map((st) => (
-            <GlassCard key={st.key} radius={20} style={s.statsCard} accessible accessibilityLabel={st.a11y}>
-              <MaterialIcons name={st.icon} size={18} color={st.color} />
-              <Text style={s.statsVal}>{st.value}</Text>
-              <Text style={s.statsLabel}>{st.label}</Text>
-            </GlassCard>
-          ))}
-        </View>
-
         {/* ── Contribution Card ── */}
         <GlassCard style={s.card}>
           {/* Card heading + switch link */}
@@ -519,49 +493,58 @@ export default function History() {
           </View>
         </GlassCard>
 
+        {/* ── Overall Stats ── */}
+        <View style={s.statsGrid}>
+          {stats.map((st) => (
+            <GlassCard key={st.key} radius={20} style={s.statsCard} accessible accessibilityLabel={st.a11y}>
+              <MaterialIcons name={st.icon} size={18} color={st.color} />
+              <Text style={s.statsVal}>{st.value}</Text>
+              <Text style={s.statsLabel}>{st.label}</Text>
+            </GlassCard>
+          ))}
+        </View>
+
         {/* ── Activity Feed ── */}
         <GlassCard style={s.feedCard}>
           <Text style={s.feedTitle}>Recent Activity</Text>
           <Text style={s.feedSub}>Last 7 active days</Text>
 
-          {totalImprovements === 0 ? (
+          {activity.length === 0 ? (
             <View style={s.emptyFeed}>
               <MaterialIcons name="history" size={24} color="#98989f" />
-              <Text style={s.emptyText}>No commits recorded yet.</Text>
+              <Text style={s.emptyText}>No activity recorded yet.</Text>
               <Text style={s.emptySubtext}>Your set activity logs will show up here.</Text>
             </View>
           ) : (
-            Object.keys(groupedLogs).slice(0, 7).map((dateHeader) => (
-              <View key={dateHeader} style={s.dateGroup}>
-                <Text style={s.groupHeader}>{dateHeader}</Text>
-                <View style={s.groupBody}>
-                  {groupedLogs[dateHeader].map((log) => {
-                    const logTime = new Date(log.logged_at).toLocaleTimeString(undefined, {
-                      hour: '2-digit', minute: '2-digit',
-                    });
-                    return (
-                      <View key={log.id} style={s.feedItem}>
-                        <View style={s.timelineCol}>
-                          <View style={[s.timelineDot, log.pending && s.timelineDotPending]} />
-                          <View style={s.timelineLine} />
+            activity.map(([key, day]) => (
+              <View key={key} style={s.dateGroup}>
+                <Text style={s.groupHeader}>{day.date.toLocaleDateString(undefined, {
+                  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                })}</Text>
+                {[...day.routines].map(([routineId, routine]) => (
+                  <HistoryGroup key={routineId} title={routine.name} count={routine.exercises.size}>
+                    <View style={s.activityDivider} />
+                    {[...routine.exercises].map(([exerciseId, exercise]) => (
+                      <View key={exerciseId} style={s.feedInfo}>
+                        <View style={s.exerciseHeading}>
+                          <View style={s.exerciseDot} />
+                          <Text style={s.exerciseName}>{exercise.name}</Text>
                         </View>
-                        <View style={s.feedInfo}>
-                          <Text style={s.exerciseName} numberOfLines={1}>
-                            {log.exercises?.name ?? 'Deleted Exercise'}
+                        {exercise.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
+                        {exercise.sets.map(set => (
+                          <Text key={set.id} style={s.setDetails}>
+                            {set.setNumber === null ? 'Commit' : `Set ${set.setNumber}`}
+                            {' · '}
+                            {set.weight !== null ? `${formatValue(set.weight)} kg` : ''}
+                            {set.weight !== null && set.reps !== null ? ' × ' : ''}
+                            {set.reps !== null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : ''}
+                            {set.weight === null && set.reps === null ? 'No set details' : ''}
                           </Text>
-                          {log.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
-                          <Text style={s.setDetails}>
-                            {log.weight !== null ? `${log.weight} kg` : ''}
-                            {log.weight !== null && log.reps !== null ? ' × ' : ''}
-                            {log.reps !== null ? `${log.reps} reps` : ''}
-                            {log.weight === null && log.reps === null ? 'empty set' : ''}
-                          </Text>
-                        </View>
-                        <Text style={s.timeText}>{logTime}</Text>
+                        ))}
                       </View>
-                    );
-                  })}
-                </View>
+                    ))}
+                  </HistoryGroup>
+                ))}
               </View>
             ))
           )}
@@ -609,7 +592,7 @@ const s = StyleSheet.create({
     flexBasis: '47%', flexGrow: 1, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2,
   },
   statsVal: { color: '#ffffff', fontSize: 24, fontFamily: 'Montserrat_900Black' },
-  statsLabel: { color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.2 },
+  statsLabel: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
 
   // Switch link
   cardHeadingRow: {
@@ -654,26 +637,16 @@ const s = StyleSheet.create({
   emptyText: { color: '#dae3ee', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   emptySubtext: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 
-  dateGroup: { marginBottom: 16 },
+  dateGroup: { marginBottom: 12, paddingHorizontal: 12, paddingTop: 12, backgroundColor: glass.fillPressed, borderRadius: radii.sm },
   groupHeader: {
-    color: '#409cff', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.6,
-    marginBottom: 10, backgroundColor: '#1a2635',
-    paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, alignSelf: 'flex-start', overflow: 'hidden',
+    color: '#409cff', fontSize: 12, lineHeight: 17, fontFamily: fonts.bold, letterSpacing: 0.4,
   },
-  groupBody: { paddingLeft: 4 },
-  feedItem: { flexDirection: 'row', alignItems: 'stretch', minHeight: 46 },
-  timelineCol: { width: 16, alignItems: 'center' },
-  timelineDot: {
-    width: 8, height: 8, borderRadius: 4, backgroundColor: '#30d158', marginTop: 5, zIndex: 1,
-  },
-  timelineDotPending: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#ff9f0a' },
   pendingChip: { alignSelf: 'flex-start', marginTop: 4 },
-  timelineLine: { position: 'absolute', top: 14, bottom: -12, width: 1, backgroundColor: '#333335' },
-  feedInfo: { flex: 1, paddingLeft: 10, paddingBottom: 10, gap: 4 },
-  exerciseName: { color: '#ffffff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  feedInfo: { gap: 4, paddingVertical: 4 },
+  activityDivider: { height: 1, backgroundColor: colors.textStrong },
+  exerciseHeading: { flexDirection: 'row', gap: 8 },
+  exerciseDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: colors.actionBright },
+  exerciseName: { flex: 1, color: colors.textStrong, fontSize: 14, lineHeight: 20, fontFamily: fonts.bold },
   setDetails: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
-  timeText: {
-    color: '#98989f', fontSize: 12,
-    lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'right', paddingLeft: 8,
-  },
+
 });

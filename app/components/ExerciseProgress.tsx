@@ -24,6 +24,11 @@ export default function ExerciseProgress({
   const { prefs } = useA11y();
   const insets = useSafeAreaInsets();
   const [metric, setMetric] = useState<Metric>('weight');
+  const [allHistory, setAllHistory] = useState(false);
+  const close = () => {
+    setAllHistory(false);
+    onClose();
+  };
   const [chartWidth, setChartWidth] = useState(0);
 
   const series = useMemo(() => dailySeries(logs), [logs]);
@@ -35,22 +40,29 @@ export default function ExerciseProgress({
   const minValue = values.length ? Math.min(...values) : 0;
   // Start the axis a bit below the lowest point so small gains are visible.
   const yAxisOffset = Math.max(0, Math.floor((minValue * 0.85) / 5) * 5);
-  // Label at most ~5 points so dates don't overlap.
-  const labelEvery = Math.max(1, Math.ceil(series.length / 5));
-  const chartData = series.map((p, i) => ({
-    value: metric === 'weight' ? p.bestWeight : p.bestE1rm,
-    label: i % labelEvery === 0 || i === series.length - 1 ? shortDate(p.date) : '',
-  }));
-
   const Y_LABEL_W = 36;
   const plotWidth = Math.max(0, chartWidth - Y_LABEL_W - 16);
+  const span = Math.max(1, plotWidth - 52);
+  const recentIntervals = Math.max(1, Math.floor(span / 56));
+  const intervals = Math.max(1, series.length - 1);
+  const scrollable = !allHistory && intervals > recentIntervals;
+  const spacing = span / (scrollable ? recentIntervals : intervals);
+  const labelIntervals = Math.max(1, Math.floor(intervals / Math.ceil(52 / spacing)));
+  const labels = new Set(Array.from({ length: labelIntervals + 1 }, (_, i) =>
+    Math.round(i * intervals / labelIntervals)));
+  const chartData = series.map((p, i) => ({
+    value: metric === 'weight' ? p.bestWeight : p.bestE1rm,
+    labelComponent: labels.has(i)
+      ? () => <Text style={[styles.axisText, styles.dateLabel]}>{shortDate(p.date)}</Text>
+      : undefined,
+  }));
 
   return (
-    <Modal visible={name !== null} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={name !== null} animationType="slide" onRequestClose={close} statusBarTranslucent>
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <AppBackground variant="calm" />
         <View style={styles.header}>
-          <GlassIconButton icon="arrow-back" tone="accent" onPress={onClose} accessibilityLabel="Back to history" />
+          <GlassIconButton icon="arrow-back" tone="accent" onPress={close} accessibilityLabel="Back to history" />
           <View style={styles.headerBadge}>
             <MaterialIcons name="show-chart" size={16} color="#409cff" />
             <Text style={styles.headerBadgeText}>Progress</Text>
@@ -70,12 +82,12 @@ export default function ExerciseProgress({
           </View>
 
           <GlassCard style={styles.card}>
-            <View style={styles.metricRow} accessibilityRole="tablist">
+            <View style={styles.metricRow}>
               {(['weight', 'e1rm'] as const).map((m) => (
                 <Pressable
                   key={m}
                   onPress={() => setMetric(m)}
-                  accessibilityRole="tab"
+                  accessibilityRole="button"
                   accessibilityState={{ selected: metric === m }}
                   style={({ pressed }) => [styles.chip, metric === m && styles.chipActive, pressed && styles.pressed]}
                 >
@@ -84,6 +96,16 @@ export default function ExerciseProgress({
                   </Text>
                 </Pressable>
               ))}
+              {series.length > 1 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={allHistory ? 'Show recent sessions' : 'Show all history'}
+                  onPress={() => setAllHistory(!allHistory)}
+                  style={({ pressed }) => [styles.chip, styles.range, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.chipText, styles.chipTextActive]}>{allHistory ? 'Recent' : 'All history'}</Text>
+                </Pressable>
+              )}
             </View>
 
             <View
@@ -96,20 +118,23 @@ export default function ExerciseProgress({
               ) : (
                 plotWidth > 0 && (
                   <LineChart
+                    key={`${name}-${allHistory}-${plotWidth}`}
                     data={chartData}
                     width={plotWidth}
                     height={180}
-                    adjustToWidth
-                    disableScroll
-                    initialSpacing={10}
-                    endSpacing={10}
+                    spacing={spacing}
+                    disableScroll={!scrollable}
+                    scrollToEnd={scrollable}
+                    scrollAnimation={false}
+                    initialSpacing={26}
+                    endSpacing={13}
                     yAxisOffset={yAxisOffset}
                     noOfSections={4}
                     yAxisLabelWidth={Y_LABEL_W}
                     color="#409cff"
                     thickness={3}
                     dataPointsColor="#409cff"
-                    dataPointsRadius={4}
+                    dataPointsRadius={Math.min(4, spacing / 3)}
                     areaChart
                     startFillColor="#409cff"
                     endFillColor="#409cff"
@@ -199,10 +224,11 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
-  metricRow: { flexDirection: 'row', gap: 8 },
+  metricRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  range: { marginLeft: 'auto' },
   chip: {
     minHeight: 40,
-    paddingHorizontal: 16,
+    paddingHorizontal: 9,
     borderRadius: 99,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -213,6 +239,7 @@ const styles = StyleSheet.create({
   chipText: { color: '#98989f', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   chipTextActive: { color: '#409cff' },
   axisText: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  dateLabel: { width: 52, alignSelf: 'center', textAlign: 'center' },
   emptyChart: {
     color: '#98989f',
     fontSize: 13,

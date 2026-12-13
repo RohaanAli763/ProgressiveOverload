@@ -72,7 +72,7 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-      {ready ? preview ? <View style={styles.preview}><Status /></View>
+      {ready ? preview ? <View style={styles.preview}><Status sample /></View>
         : session ? <Main session={session} /> : <Auth /> : <View style={styles.safeArea} />}
       {showIntro && ready && !preview && <SplashIntro reduceMotion={prefs.reduceMotion} onDone={() => setShowIntro(false)} />}
     </SafeAreaView>
