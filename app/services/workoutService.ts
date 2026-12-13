@@ -665,6 +665,7 @@ export async function fetchImprovementsOrNull(): Promise<any[] | null> {
       .select(`
         id,
         exercise_id,
+        set_id,
         weight,
         reps,
         logged_at,

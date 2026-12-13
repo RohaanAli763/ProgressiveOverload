@@ -14,9 +14,10 @@ export function getContributionColor(count: number): string {
   return '#30d158'; // Lvl 4+ (full green)
 }
 
-/** Counts improvement logs per local calendar day (YYYY-MM-DD). */
-export function buildCommitMap(logs: { logged_at: string }[]): Record<string, number> {
+/** Missing dates are rest days. A workout without any changes has an explicit zero. */
+export function buildCommitMap(logs: { logged_at: string }[], activeDates: Iterable<string> = []): Record<string, number> {
   const counts: Record<string, number> = {};
+  for (const date of activeDates) counts[date] = 0;
   logs.forEach((log) => {
     const dateStr = toLocalDateStr(new Date(log.logged_at));
     counts[dateStr] = (counts[dateStr] || 0) + 1;

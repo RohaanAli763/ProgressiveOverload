@@ -11,7 +11,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { getIdMap, getImprovements, getSetLogs } from '../services/offlineSync';
 import type { WorkoutDay } from './Home';
-import { activityByDate, indexHistory, recentActivity, type ActivityDay, type ImprovementLog } from '../lib/history';
+import { activityByDate, indexHistory, recentActivity, type ActivityDay, type CommitChange, type ImprovementLog } from '../lib/history';
 import { formatValue } from '../lib/wheel';
 import HistoryGroup from '../components/HistoryGroup';
 import ProgressOverview from '../components/ProgressOverview';
@@ -23,14 +23,14 @@ import GlassSheet from '../components/ui/GlassSheet';
 import { GlassCard, GlassChip, GlassIconButton } from '../components/ui/Glass';
 import { fonts, radii, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
-// Empty days are see-through glass instead of a solid square.
-const cellColor = (count: number, theme: Palette) => count ? theme.activity[Math.min(4, count) - 1] : theme.raised;
+const cellColor = (count: number | undefined, theme: Palette) =>
+  count === undefined ? theme.raised : count === 0 ? theme.tint : theme.activity[Math.min(4, count) - 1];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface GridDay {
   date: Date;
-  count: number;
+  count: number | undefined;
   dateStr: string;
 }
 
@@ -52,7 +52,36 @@ function dateTitle(date: Date) {
   });
 }
 
-function RoutineList({ day }: { day: ActivityDay }) {
+function calendarLabel(day: GridDay) {
+  const activity = day.count === undefined ? 'No workout' : 'Workout, ' + day.count + (day.count === 1 ? ' commit' : ' commits');
+  return dateTitle(day.date) + ', ' + activity;
+}
+
+function SetChanges({ change }: { change: CommitChange }) {
+  const theme = useTheme();
+  const s = useS();
+  const changes = [
+    { delta: change.weight, unit: 'kg' },
+    { delta: change.reps, unit: Math.abs(change.reps) === 1 ? 'rep' : 'reps' },
+  ].filter(item => item.delta !== 0);
+  const description = changes.map(({ delta, unit }) =>
+    (delta > 0 ? 'up ' : 'down ') + formatValue(Math.abs(delta)) + ' ' + unit);
+  return (
+    <View style={s.mark} accessible accessibilityLabel={description.join(', ')}>
+      {changes.map(({ delta, unit }) => {
+        const color = delta > 0 ? theme.actionBright : theme.danger;
+        return (
+          <View key={unit} style={s.mark}>
+            <MaterialIcons name={delta > 0 ? 'arrow-upward' : 'arrow-downward'} size={16} color={color} />
+            <Text style={[s.markText, { color }]}>{formatValue(Math.abs(delta))} {unit}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function RoutineList({ day, showCommits = false }: { day: ActivityDay; showCommits?: boolean }) {
   const s = useS();
   return (
     <>
@@ -62,19 +91,23 @@ function RoutineList({ day }: { day: ActivityDay }) {
           {[...routine.exercises].map(([exerciseId, exercise]) => (
             <View key={exerciseId} style={s.feedInfo}>
               <View style={s.exerciseHeading}>
-                <View style={s.exerciseDot} />
+                {!showCommits && <View style={s.exerciseDot} />}
                 <Text style={s.exerciseName}>{exercise.name}</Text>
+                {showCommits && exercise.committed && <GlassChip icon="commit" label="1 commit" tone="accent" />}
               </View>
               {exercise.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
               {exercise.sets.map(set => (
-                <Text key={set.id} style={s.setDetails}>
-                  {set.setNumber === null ? 'Commit' : `Set ${set.setNumber}`}
-                  {' · '}
-                  {set.weight !== null ? `${formatValue(set.weight)} kg` : ''}
-                  {set.weight !== null && set.reps !== null ? ' × ' : ''}
-                  {set.reps !== null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : ''}
-                  {set.weight === null && set.reps === null ? 'No set details' : ''}
-                </Text>
+                <View key={set.id} style={s.setLine}>
+                  <Text style={s.setDetails}>
+                    {set.setNumber === null ? 'Commit' : `Set ${set.setNumber}`}
+                    {' · '}
+                    {set.weight !== null ? `${formatValue(set.weight)} kg` : ''}
+                    {set.weight !== null && set.reps !== null ? ' × ' : ''}
+                    {set.reps !== null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : ''}
+                    {set.weight === null && set.reps === null ? 'No set details' : ''}
+                  </Text>
+                  {set.change && <SetChanges change={set.change} />}
+                </View>
               ))}
             </View>
           ))}
@@ -111,7 +144,7 @@ function YearGrid({
       const week: GridDay[] = [];
       for (let d = 0; d < 7; d++) {
         const dateStr = toLocalDateStr(cur);
-        week.push({ date: new Date(cur), count: commitMap[dateStr] || 0, dateStr });
+        week.push({ date: new Date(cur), count: commitMap[dateStr], dateStr });
         cur.setDate(cur.getDate() + 1);
       }
       weeks.push(week);
@@ -163,7 +196,7 @@ function YearGrid({
                   <Pressable
                     key={dIdx}
                     accessibilityRole="button"
-                    accessibilityLabel={dateTitle(day.date)}
+                    accessibilityLabel={calendarLabel(day)}
                     onPress={() => onSelectDate(day)}
                     style={({ pressed }) => [yg.dayCell, { backgroundColor: cellColor(day.count, theme) }, pressed && { opacity: 0.7 }]}
                   />
@@ -228,7 +261,7 @@ function MonthGrid({
     for (let d = 1; d <= daysInMonth; d++) {
       const date = new Date(viewYear, viewMonth, d);
       const dateStr = toLocalDateStr(date);
-      cells.push({ date, count: commitMap[dateStr] || 0, dateStr });
+      cells.push({ date, count: commitMap[dateStr], dateStr });
     }
     while (cells.length < totalCells) cells.push(null);
 
@@ -313,12 +346,12 @@ function MonthGrid({
               return <View key={cIdx} style={mg.emptyCell} />;
             }
             const isToday = toLocalDateStr(today) === cell.dateStr;
-            const ink = cell.count >= 3 ? theme.onAccent : theme.text;
+            const ink = (cell.count ?? 0) >= 3 ? theme.onAccent : theme.text;
             return (
               <Pressable
                 key={cIdx}
                 accessibilityRole="button"
-                accessibilityLabel={dateTitle(cell.date)}
+                accessibilityLabel={calendarLabel(cell)}
                 accessibilityHint="Shows routines and sets logged on this date"
                 onPress={() => onSelectDate(cell)}
                 style={({ pressed }) => [
@@ -328,10 +361,10 @@ function MonthGrid({
                   pressed && { opacity: 0.7 },
                 ]}
               >
-                <Text style={[mg.dayNum, cell.count > 0 && { color: ink }]}>
+                <Text style={[mg.dayNum, cell.count !== undefined && { color: ink }]}>
                   {cell.date.getDate()}
                 </Text>
-                {cell.count > 0 && (
+                {cell.count !== undefined && cell.count > 0 && (
                   <Text style={[mg.commitCount, { color: ink }]}>{cell.count}</Text>
                 )}
               </Pressable>
@@ -380,8 +413,8 @@ const useMg = themed(theme => StyleSheet.create({
     borderWidth: 1, borderColor: 'transparent',
   },
   todayCell: { borderColor: theme.accent, borderWidth: 1.5 },
-  dayNum: { color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold' },
-  commitCount: { fontSize: 12, lineHeight: 14, fontFamily: 'Montserrat_700Bold' },
+  dayNum: { color: theme.muted, fontSize: 14, lineHeight: 18, fontFamily: 'Montserrat_700Bold' },
+  commitCount: { fontSize: 10, lineHeight: 13, fontFamily: fonts.bodySemiBold },
 }));
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
@@ -392,7 +425,6 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<ImprovementLog[]>([]);
   const [history, setHistory] = useState<SetLog[]>([]);
-  const [commitMap, setCommitMap] = useState<Record<string, number>>({});
   const [selectedDate, setSelectedDate] = useState<GridDay | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('month');
   // Activity (commits, calendar, feed) is what History opens on; Progress is the per-exercise list.
@@ -413,7 +445,6 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
     Promise.all([getImprovements(), getSetLogs()]).then(([commits, setLogData]) => {
       if (isMounted) {
         setLogs(commits.data);
-        setCommitMap(buildCommitMap(commits.data));
         setHistory(setLogData.data);
         setCachedAt(commits.fromCache || setLogData.fromCache ? commits.savedAt ?? setLogData.savedAt ?? 0 : null);
         setLoading(false);
@@ -446,6 +477,7 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
 
   const index = React.useMemo(() => indexHistory(workoutDays, history, getIdMap()), [workoutDays, history]);
   const byDate = React.useMemo(() => activityByDate(index, logs), [index, logs]);
+  const commitMap = React.useMemo(() => buildCommitMap(logs, byDate.keys()), [logs, byDate]);
   const activity = React.useMemo(() => recentActivity(byDate), [byDate]);
   const selectedDay = selectedDate && byDate.get(selectedDate.dateStr);
 
@@ -539,9 +571,7 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
             </Pressable>
           </View>
           <Text style={s.cardSubtitle}>
-            {viewMode === 'year'
-              ? 'Commits over the past 12 months'
-              : 'Daily commits'}
+            Tap a date to view its workouts.
           </Text>
 
           {viewMode === 'year' ? (
@@ -559,11 +589,12 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
 
           {/* Legend */}
           <View style={s.legendRow}>
-            <Text style={s.legendText}>Less</Text>
+            <Text style={s.legendText}>Workout commits</Text>
+            <Text style={s.legendText}>0</Text>
             {[0, 1, 2, 3, 4].map((n) => (
               <View key={n} style={[s.legendCell, { backgroundColor: cellColor(n, theme) }]} />
             ))}
-            <Text style={s.legendText}>More</Text>
+            <Text style={s.legendText}>4+</Text>
           </View>
         </GlassCard>
 
@@ -596,7 +627,10 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
             </View>
             <ScrollView style={s.dayScroll} contentContainerStyle={s.dayContent} nestedScrollEnabled>
               {selectedDay ? (
-                <RoutineList day={selectedDay} />
+                <>
+                  <Text style={s.changeHint}>Arrows show changes since each set was last logged.</Text>
+                  <RoutineList day={selectedDay} showCommits />
+                </>
               ) : (
                 <Text style={s.emptySubtext}>No workouts logged for this date.</Text>
               )}
@@ -702,8 +736,12 @@ const useS = themed(theme => StyleSheet.create({
   pendingChip: { alignSelf: 'flex-start', marginTop: 4 },
   feedInfo: { gap: 4, paddingVertical: 4 },
   activityDivider: { height: 1, backgroundColor: theme.text },
-  exerciseHeading: { flexDirection: 'row', gap: 8 },
-  exerciseDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: theme.actionBright },
+  exerciseHeading: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  changeHint: { color: theme.muted, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, marginBottom: 6 },
+  mark: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  markText: { color: theme.muted, fontFamily: fonts.bodySemiBold, fontSize: 12, lineHeight: 18 },
+  setLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 6 },
+  exerciseDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.actionBright },
   exerciseName: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.bold },
   setDetails: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 

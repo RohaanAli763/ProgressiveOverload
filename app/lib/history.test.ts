@@ -72,6 +72,63 @@ test('a single session has no improvement to rank, even against a decrease', () 
   expect(groups.get('Chest')?.map(row => row.sessions)).toEqual([2, 1, 0, 0]);
 });
 
+test('one exercise commit shows every changed set and skips unchanged and new sets', () => {
+  const sets = [22, 18, 20, 24, 16, 20].flatMap((weight, i) => {
+    const setId = 'set-' + i;
+    return [
+      { ...log('ex-0', 2, weight, i + 1), setId, reps: [8, 8, 10, 6, 7, 8][i] },
+      { ...log('ex-0', 1, 20, i + 1), setId },
+    ];
+  });
+  sets.push({ ...log('ex-0', 2, 15, 7), setId: 'added' });
+  const map = activityByDate(indexHistory(days, sets, {}), [{
+    id: 'one', exercise_id: 'ex-0', set_id: 'set-0', weight: 22, reps: 8,
+    logged_at: sets[0].loggedAt, exercises: null,
+  }]);
+  const exercise = map.get('2026-12-02')!.routines.get('Push A')!.exercises.get('ex-0')!;
+  expect(exercise.committed).toBe(true);
+  expect(exercise.sets.map(set => set.change)).toEqual([
+    { weight: 2, reps: 0 }, { weight: -2, reps: 0 }, { weight: 0, reps: 2 },
+    { weight: 4, reps: -2 }, { weight: -4, reps: -1 }, undefined, undefined,
+  ]);
+});
+
+test('uses corrected daily values and the last logged day for each resolved set ID', () => {
+  const current = { ...log('ex-0', 3, 70, 2), setId: 'local' };
+  const index = indexHistory(days, [
+    current, { ...log('ex-0', 1, 60, 2), setId: 'second' },
+    { ...log('ex-0', 2, 90), setId: 'first' },
+    { ...log('ex-0', 3, 70), setId: 'first' },
+  ], { local: 'second' });
+  const map = activityByDate(index, [{
+    id: 'change', exercise_id: 'ex-0', set_id: 'second', weight: 65, reps: 6,
+    logged_at: current.loggedAt, exercises: null,
+  }]);
+  const exercise = map.get('2026-12-03')!.routines.get('Push A')!.exercises.get('ex-0')!;
+  expect(exercise.committed).toBe(true);
+  expect(exercise.sets).toHaveLength(2);
+  expect(exercise.sets[0].change).toEqual({ weight: -20, reps: 0 });
+  expect(exercise.sets[1].change).toEqual({ weight: 10, reps: 0 });
+  expect(exercise.sets[1].weight).toBe(70);
+  expect(index.sets[0]).not.toHaveProperty('change');
+});
+
+test('offline commits can mark a set without guessing direction or duplicating it', () => {
+  const current = { ...log('ex-1', 2, 40), id: 'pending-1', setId: 's' };
+  const index = indexHistory(days, [current], {});
+  const commit = {
+    id: 'c', exercise_id: 'ex-1', weight: 40, reps: 8, exercises: null, logged_at: current.loggedAt,
+  };
+  const exercise = activityByDate(index, [{ ...commit, pending: true, set_id: 's' }])
+    .get('2026-12-02')!.routines.get('Push B')!.exercises.get('ex-1')!;
+  expect(exercise.sets).toHaveLength(1);
+  expect(exercise.committed).toBe(true);
+  expect(exercise.sets[0].change).toBeUndefined();
+  const legacy = activityByDate(index, [commit]).get('2026-12-02')!.routines.get('Push B')!.exercises.get('ex-1')!;
+  expect(legacy.committed).toBe(true);
+  expect(legacy.sets[0].change).toBeUndefined();
+});
+
 test('calendar includes older set-only days beyond the feed and keeps their sets in order', () => {
   const byDate = activityByDate(indexHistory(days, [
     ...Array.from({ length: 8 }, (_, i) => log('ex-1', i + 2, 45)),

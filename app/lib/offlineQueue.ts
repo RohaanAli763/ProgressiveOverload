@@ -307,6 +307,8 @@ export function mergePendingLogs<T extends LogLike>(
 
 export type PredictedCommit = {
   id: string;
+  exercise_id: string;
+  set_id: string;
   weight: number;
   reps: number;
   logged_at: string;
@@ -335,6 +337,8 @@ export function predictedCommits(
     const name = nameOf(p.exerciseId);
     out.push({
       id: `predicted-${out.length}`,
+      exercise_id: resolveId(ids, p.exerciseId),
+      set_id: resolveId(ids, p.setId),
       weight: p.weight,
       reps: p.reps,
       logged_at: p.loggedAt,

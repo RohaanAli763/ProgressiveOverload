@@ -8,6 +8,7 @@ import { exerciseOverviews, sortOverviews, type ExerciseOverview, type SetLog } 
 export type ImprovementLog = {
   id: string;
   exercise_id?: string | null;
+  set_id?: string | null;
   weight: number | null;
   reps: number | null;
   logged_at: string;
@@ -16,8 +17,12 @@ export type ImprovementLog = {
 };
 
 type Entry = { name: string; routine: string; routineId: string; group: string };
-type ActivitySet = Pick<SetLog, 'id' | 'weight' | 'reps'> & { setNumber: number | null };
-type ActivityExercise = { name: string; sets: ActivitySet[]; pending: boolean };
+export type CommitChange = { weight: number; reps: number };
+type ActivitySet = Pick<SetLog, 'id' | 'weight' | 'reps'> & {
+  setNumber: number | null;
+  change?: CommitChange;
+};
+type ActivityExercise = { name: string; sets: ActivitySet[]; pending: boolean; committed?: boolean };
 type Routine = { name: string; exercises: Map<string, ActivityExercise> };
 export type ActivityDay = { date: Date; routines: Map<string, Routine> };
 export type HistorySort = 'best' | 'improved';
@@ -52,6 +57,11 @@ export type HistoryIndex = ReturnType<typeof indexHistory>;
 
 export function activityByDate({ entries, sets, ids }: HistoryIndex, commits: ImprovementLog[]) {
   const days = new Map<string, ActivityDay>();
+  // Commits identify exercises. Compare the final daily logs for every set
+  // independently, even when only one of them triggered the commit.
+  const previous = new Map<string, { date: string; latest: SetLog; prior?: SetLog }>();
+  const delta = (value: number | null, prior: number | null) =>
+    value == null || prior == null ? 0 : value - prior;
   function add(id: string, name: string | null, date: Date, set: ActivitySet, pending: boolean) {
     const key = toLocalDateStr(date);
     const entry = entries.get(id);
@@ -60,28 +70,41 @@ export function activityByDate({ entries, sets, ids }: HistoryIndex, commits: Im
     const routine = day.routines.get(routineId) ?? {
       name: entry?.routine ?? 'Routine unavailable', exercises: new Map<string, ActivityExercise>(),
     };
-    const exercise = routine.exercises.get(id) ?? {
+    const exercise: ActivityExercise = routine.exercises.get(id) ?? {
       name: entry?.name ?? name ?? 'Deleted exercise', sets: [], pending: false,
     };
     // A commit is a single change, not an additional set. Keep it only for
     // older days with no matching set history.
-    if (set.setNumber === null && exercise.sets.length) return;
-    exercise.sets.push(set);
+    if (set.setNumber !== null || !exercise.sets.length) exercise.sets.push(set);
     exercise.pending ||= pending;
     routine.exercises.set(id, exercise);
     day.routines.set(routineId, routine);
     days.set(key, day);
+    return exercise;
   }
-  for (const set of sets) {
-    add(set.exerciseId, set.exerciseName, new Date(set.loggedAt), set, set.id.startsWith('pending-'));
+  for (const log of [...sets].sort((a, b) => Date.parse(a.loggedAt) - Date.parse(b.loggedAt))) {
+    const date = new Date(log.loggedAt);
+    const set: ActivitySet = { ...log };
+    add(log.exerciseId, log.exerciseName, date, set, log.id.startsWith('pending-'));
+    if (!log.setId) continue;
+    const key = log.exerciseId + '|' + resolveId(ids, log.setId);
+    const day = toLocalDateStr(date);
+    const last = previous.get(key);
+    const prior = last?.date === day ? last.prior : last?.latest;
+    if (prior) {
+      const weight = delta(log.weight, prior.weight);
+      const reps = delta(log.reps, prior.reps);
+      if (weight || reps) set.change = { weight, reps };
+    }
+    previous.set(key, { date: day, latest: log, prior });
   }
   for (const commit of commits) {
-    // Predicted offline commits already have a pending set in the merged logs.
-    if (commit.pending) continue;
     const id = commit.exercise_id ? resolveId(ids, commit.exercise_id) : 'commit-' + commit.id;
-    add(id, commit.exercises?.name ?? null, new Date(commit.logged_at), {
+    const date = new Date(commit.logged_at);
+    const exercise = add(id, commit.exercises?.name ?? null, date, {
       id: commit.id, weight: commit.weight, reps: commit.reps, setNumber: null,
-    }, false);
+    }, !!commit.pending);
+    exercise.committed = true;
   }
   for (const day of days.values()) {
     for (const routine of day.routines.values()) {

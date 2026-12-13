@@ -19,6 +19,12 @@ describe('getContributionColor', () => {
 });
 
 describe('buildCommitMap', () => {
+  it('keeps zero-commit workouts distinct from rest days', () => {
+    const date = new Date(2026, 4, 11, 10).toISOString();
+    const counts = buildCommitMap([{ logged_at: date }], ['2026-05-10', '2026-05-11']);
+    expect(counts).toEqual({ '2026-05-10': 0, '2026-05-11': 1 });
+    expect(counts['2026-05-12']).toBeUndefined();
+  });
   it('returns an empty map for no logs', () => {
     expect(buildCommitMap([])).toEqual({});
   });
