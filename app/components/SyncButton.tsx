@@ -1,33 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useA11y } from '../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../accessibility/A11yContext';
 import { triggerHaptic } from '../input/haptics';
 import { useSyncStatus, type SyncOutcome } from '../services/offlineSync';
 import { GlassCard } from './ui/Glass';
-import { colors, fonts, glass, radii } from '../theme/glass';
+import { fonts, radii } from '../theme/glass';
 
-const SIZE = 56;
+const SIZE = 44;
 
-const MESSAGES: Record<SyncOutcome, { text: string; icon: React.ComponentProps<typeof MaterialIcons>['name']; color: string }> = {
-  synced: { text: 'All synced', icon: 'cloud-done', color: colors.actionBright },
-  offline: { text: "You're offline. Changes are safe on this phone.", icon: 'cloud-off', color: colors.warn },
-  waiting: { text: 'Some changes are still waiting. Retrying soon.', icon: 'schedule', color: colors.accent },
-  failed: { text: "Some changes couldn't sync. Hold the button for details.", icon: 'error-outline', color: colors.danger },
+const MESSAGES: Record<SyncOutcome, { text: string; icon: React.ComponentProps<typeof MaterialIcons>['name']; color: 'actionBright' | 'danger' | 'warn' | 'accent' }> = {
+  synced: { text: 'All synced', icon: 'cloud-done', color: 'actionBright' },
+  offline: { text: "You're offline. Changes are safe on this phone.", icon: 'cloud-off', color: 'warn' },
+  waiting: { text: 'Some changes are still waiting. Retrying soon.', icon: 'schedule', color: 'accent' },
+  failed: { text: "Some changes couldn't sync. Hold the button for details.", icon: 'error-outline', color: 'danger' },
 };
 
-// Manual sync, bottom right above the tab bar (user control and freedom: syncing also happens on
+// Manual sync, in the header (user control and freedom: syncing also happens on
 // its own, but the user can force it and see the result). Tap = sync now; hold = details sheet.
 // The badge shows how many changes are waiting (visibility of system status).
 export default function SyncButton({
   onSync,
   onOpenDetails,
-  bottom,
 }: {
   onSync: () => Promise<SyncOutcome>;
   onOpenDetails: () => void;
-  bottom: number;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { online, pending, failed, syncing } = useSyncStatus();
   const { prefs } = useA11y();
   const hc = prefs.highContrast;
@@ -67,7 +67,7 @@ export default function SyncButton({
   };
 
   const icon = !online ? 'cloud-off' : failed > 0 ? 'sync-problem' : 'sync';
-  const iconColor = !online ? colors.warn : failed > 0 ? colors.danger : hc ? '#79c0ff' : colors.accent;
+  const iconColor = !online ? theme.warn : failed > 0 ? theme.danger : hc ? '#79c0ff' : theme.accent;
   const count = pending + failed;
   const label = [
     'Sync now',
@@ -82,10 +82,10 @@ export default function SyncButton({
   const msg = toast ? MESSAGES[toast.outcome] : null;
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
+    <View pointerEvents="box-none" style={styles.wrap}>
       {msg && (
         <GlassCard blur tone="strong" radius={radii.md} style={[styles.toast, hc && styles.fabHC]} accessibilityLiveRegion="polite">
-          <MaterialIcons name={msg.icon} size={18} color={msg.color} />
+          <MaterialIcons name={msg.icon} size={18} color={theme[msg.color]} />
           <Text style={styles.toastText}>{msg.text}</Text>
         </GlassCard>
       )}
@@ -102,11 +102,12 @@ export default function SyncButton({
           if (e.nativeEvent.actionName === 'longpress') onOpenDetails();
           else void handlePress();
         }}
-        style={({ pressed }) => [pressed && styles.pressed]}
+        hitSlop={2}
+        style={({ pressed }) => [pressed && (prefs.reduceMotion ? {opacity: 0.75} : styles.pressed)]}
       >
         <GlassCard blur radius={SIZE / 2} tone={failed > 0 ? 'danger' : !online ? 'warn' : 'accent'} style={[styles.fab, hc && styles.fabHC]}>
           <Animated.View style={spinning && !prefs.reduceMotion ? { transform: [{ rotate }] } : undefined}>
-            <MaterialIcons name={icon} size={26} color={iconColor} />
+            <MaterialIcons name={icon} size={22} color={iconColor} />
           </Animated.View>
         </GlassCard>
         {count > 0 && (
@@ -121,23 +122,16 @@ export default function SyncButton({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    position: 'absolute',
-    right: 16,
-    left: 16,
-    alignItems: 'flex-end',
-    gap: 10,
-    zIndex: 40,
-  },
+const useStyles = themed(theme => StyleSheet.create({
+  wrap: { zIndex: 40 },
   fab: {
     width: SIZE,
     height: SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#011426',
+    backgroundColor: theme.surface,
   },
-  fabHC: { backgroundColor: '#000000' },
+  fabHC: { backgroundColor: theme.bg },
   badge: {
     position: 'absolute',
     top: -4,
@@ -146,23 +140,24 @@ const styles = StyleSheet.create({
     height: 22,
     paddingHorizontal: 5,
     borderRadius: 11,
-    backgroundColor: colors.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: colors.bg,
+    borderColor: theme.bg,
   },
-  badgeFailed: { backgroundColor: colors.danger },
-  badgeText: { color: '#000000', fontSize: 11, fontFamily: fonts.black },
+  badgeFailed: { backgroundColor: theme.danger },
+  badgeText: { color: theme.bg, fontSize: 11, fontFamily: fonts.black },
   toast: {
+    position: 'absolute', top: 52, right: -50, width: 260,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     maxWidth: 320,
-    backgroundColor: glass.fillStrong,
+    backgroundColor: theme.surface,
   },
-  toastText: { flexShrink: 1, color: colors.text, fontSize: 13, fontFamily: fonts.bold, lineHeight: 18 },
+  toastText: { flexShrink: 1, color: theme.text, fontSize: 13, fontFamily: fonts.bold, lineHeight: 18 },
   pressed: { opacity: 0.75, transform: [{ scale: 0.95 }] },
-});
+}));

@@ -2,12 +2,13 @@ import { MaterialIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
-import { useA11y } from '../../accessibility/A11yContext';
+import { useA11y, themed } from '../../accessibility/A11yContext';
 import { useSwipe } from '../../input/useSwipe';
-import { colors, fonts, glass, radii, typography } from '../../theme/glass';
-import { statusColors, statusLabels, type MuscleProgress, type ProgressChart } from './statusData';
+import { fonts, radii, typography } from '../../theme/glass';
+import { statusColor, statusLabels, type MuscleProgress, type ProgressChart } from './statusData';
 
 function Chart({ chart }: { chart: ProgressChart }) {
+  const styles = useStyles();
   const { colors: palette } = useA11y();
   const [width, setWidth] = useState(290);
   const left = 34;
@@ -25,7 +26,7 @@ function Chart({ chart }: { chart: ProgressChart }) {
   const x = (index: number) => chart.points.length === 1 ? (left + right) / 2 :
     left + 6 + (right - left - 12) * index / (chart.points.length - 1);
   const last = chart.points.at(-1);
-  const colorFor = (value: number) => goal === undefined ? palette.accent : value >= goal ? colors.actionBright : colors.danger;
+  const colorFor = (value: number) => goal === undefined ? palette.accent : value >= goal ? palette.actionBright : palette.danger;
   const labelIndexes = new Set([0, Math.floor((chart.points.length - 1) / 2), chart.points.length - 1]);
   return (
     <View style={styles.chart} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -68,6 +69,7 @@ export function ProgressCard({ title, progress, sample, cached, onClose, dragHan
   maxHeight: number;
   dragHandlers?: Pick<ViewProps, 'onStartShouldSetResponder' | 'onResponderGrant' | 'onResponderMove' | 'onResponderRelease' | 'onResponderTerminate' | 'onResponderTerminationRequest'>;
 }) {
+  const styles = useStyles();
   const [index, setIndex] = useState(0);
   const { prefs, colors: palette } = useA11y();
   const page = Math.max(0, Math.min(index, progress.charts.length - 1));
@@ -88,7 +90,7 @@ export function ProgressCard({ title, progress, sample, cached, onClose, dragHan
         <View style={styles.dragHeader} {...dragHandlers} testID={dragHandlers ? 'progress-drag-handle' : undefined}>
           <View style={styles.headerText}>
             <Text style={[styles.title, { color: palette.text }]} accessibilityRole="header">{title}</Text>
-            <Text style={[styles.small, { color: statusColors[progress.status] }]}>
+            <Text style={[styles.small, { color: palette.light ? palette.text : statusColor(palette, progress.status) }]}>
               {statusLabels[progress.status]}{sample ? ' · Sample data' : cached ? ' · Saved history' : ''}
             </Text>
           </View>
@@ -125,7 +127,7 @@ export function ProgressCard({ title, progress, sample, cached, onClose, dragHan
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   card: { padding: 14, borderRadius: radii.lg, gap: 7 },
   bodyScroll: { flexGrow: 0, flexShrink: 1 },
   body: { gap: 7 },
@@ -135,15 +137,15 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.extraBold, fontSize: 19, lineHeight: 25 },
   detail: typography.detail,
   small: typography.caption,
-  suggestion: { backgroundColor: glass.fillPressed, borderRadius: radii.sm, flexDirection: 'row', gap: 8, padding: 9 },
+  suggestion: { backgroundColor: theme.raised, borderRadius: radii.sm, flexDirection: 'row', gap: 8, padding: 9 },
   suggestionText: { flex: 1, gap: 2 },
   exercise: { ...typography.title, marginTop: 4, marginBottom: 4 },
   chart: { gap: 2 },
   legend: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 5 },
   carousel: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dots: { flexDirection: 'row', gap: 7 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#77777e' },
-  currentDot: { backgroundColor: colors.textStrong },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.muted },
+  currentDot: { backgroundColor: theme.text },
   control: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
-});
+}));

@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../accessibility/A11yContext';
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -11,6 +12,8 @@ const SHOW_MS = 4000;
 // Gold banner under the header when a set beats the exercise's best. Hides by itself or on tap.
 // The parent also announces it to TalkBack and fires a haptic (several channels).
 export default function PrBanner({ pr, onHide }: { pr: PrNotice | null; onHide: () => void }) {
+  const theme = useTheme();
+  const styles = useStyles();
   useEffect(() => {
     if (!pr) return;
     const id = setTimeout(onHide, SHOW_MS);
@@ -29,7 +32,7 @@ export default function PrBanner({ pr, onHide }: { pr: PrNotice | null; onHide: 
       style={styles.banner}
     >
       <View style={styles.trophy}>
-        <MaterialIcons name="emoji-events" size={24} color="#ffd60a" />
+        <MaterialIcons name="emoji-events" size={24} color={theme.warn} />
       </View>
       <View style={styles.textCol}>
         <Text style={styles.kicker}>{pr.kind === 'weight' ? 'NEW PR · HEAVIEST EVER' : 'NEW PR · BEST SET EVER'}</Text>
@@ -41,7 +44,7 @@ export default function PrBanner({ pr, onHide }: { pr: PrNotice | null; onHide: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   banner: {
     position: 'absolute',
     top: 64,
@@ -54,10 +57,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     borderRadius: 22,
-    backgroundColor: '#1d1201',
+    backgroundColor: theme.warnFill,
     borderWidth: 1,
     borderColor: '#998313',
-    shadowColor: '#000',
+    shadowColor: theme.bg,
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -69,11 +72,11 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#403a1b',
+    backgroundColor: theme.warnFill,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   textCol: { flex: 1, gap: 4 },
-  kicker: { color: '#ffd60a', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.4 },
-  body: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_800ExtraBold' },
-});
+  kicker: { color: theme.warn, fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.4 },
+  body: { color: theme.text, fontSize: 15, fontFamily: 'Montserrat_800ExtraBold' },
+}));

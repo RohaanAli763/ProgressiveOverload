@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { AccessibilityInfo } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { defaultPrefs, parsePrefs, PREFS_STORAGE_KEY, type A11yPrefs } from '../lib/a11yPrefs';
-import { highContrastPalette, palette, type Palette } from '../theme/tokens';
+import { highContrastPalette, themes, palette, type Palette } from '../theme/tokens';
 import { setHapticsEnabled } from '../input/haptics';
 
 export type { A11yPrefs } from '../lib/a11yPrefs';
@@ -67,7 +67,7 @@ export function A11yProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Ctx>(
     () => ({
       prefs,
-      colors: prefs.highContrast ? highContrastPalette : palette,
+      colors: prefs.highContrast ? highContrastPalette : themes[prefs.theme],
       screenReaderOn,
       setPref,
     }),
@@ -79,4 +79,22 @@ export function A11yProvider({ children }: { children: React.ReactNode }) {
 
 export function useA11y() {
   return useContext(A11yContext);
+}
+
+export function useTheme() {
+  return useA11y().colors;
+}
+
+// Each palette is immutable. Share one stylesheet per palette across repeated rows.
+export function themed<T extends object>(create: (theme: Palette) => T) {
+  const cache = new WeakMap<Palette, T>();
+  return function useThemedStyles() {
+    const theme = useTheme();
+    let styles = cache.get(theme);
+    if (!styles) {
+      styles = create(theme);
+      cache.set(theme, styles);
+    }
+    return styles;
+  };
 }

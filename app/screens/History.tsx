@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../accessibility/A11yContext';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,18 +11,20 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { getIdMap, getImprovements, getSetLogs } from '../services/offlineSync';
 import type { WorkoutDay } from './Home';
-import { indexHistory, recentActivity, type ImprovementLog } from '../lib/history';
+import { activityByDate, indexHistory, recentActivity, type ActivityDay, type ImprovementLog } from '../lib/history';
 import { formatValue } from '../lib/wheel';
 import HistoryGroup from '../components/HistoryGroup';
 import ProgressOverview from '../components/ProgressOverview';
 import { weekStats, type SetLog } from '../lib/progress';
-import { buildCommitMap, getContributionColor, toLocalDateStr } from '../lib/commits';
+import type { Palette } from '../theme/tokens';
+import { buildCommitMap, toLocalDateStr } from '../lib/commits';
 import { formatAgo } from '../lib/time';
-import { GlassCard, GlassChip } from '../components/ui/Glass';
-import { colors, fonts, glass, radii, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
+import GlassSheet from '../components/ui/GlassSheet';
+import { GlassCard, GlassChip, GlassIconButton } from '../components/ui/Glass';
+import { fonts, radii, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
 // Empty days are see-through glass instead of a solid square.
-const cellColor = (count: number) => (count === 0 ? '#2c2c2e' : getContributionColor(count));
+const cellColor = (count: number, theme: Palette) => count ? theme.activity[Math.min(4, count) - 1] : theme.raised;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -43,13 +46,55 @@ const DAYS_SHORT   = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // ─── Year Grid ───────────────────────────────────────────────────────────────
 
+function dateTitle(date: Date) {
+  return date.toLocaleDateString(undefined, {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  });
+}
+
+function RoutineList({ day }: { day: ActivityDay }) {
+  const s = useS();
+  return (
+    <>
+      {[...day.routines].map(([routineId, routine]) => (
+        <HistoryGroup key={routineId} title={routine.name} count={routine.exercises.size}>
+          <View style={s.activityDivider} />
+          {[...routine.exercises].map(([exerciseId, exercise]) => (
+            <View key={exerciseId} style={s.feedInfo}>
+              <View style={s.exerciseHeading}>
+                <View style={s.exerciseDot} />
+                <Text style={s.exerciseName}>{exercise.name}</Text>
+              </View>
+              {exercise.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
+              {exercise.sets.map(set => (
+                <Text key={set.id} style={s.setDetails}>
+                  {set.setNumber === null ? 'Commit' : `Set ${set.setNumber}`}
+                  {' · '}
+                  {set.weight !== null ? `${formatValue(set.weight)} kg` : ''}
+                  {set.weight !== null && set.reps !== null ? ' × ' : ''}
+                  {set.reps !== null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : ''}
+                  {set.weight === null && set.reps === null ? 'No set details' : ''}
+                </Text>
+              ))}
+            </View>
+          ))}
+        </HistoryGroup>
+      ))}
+    </>
+  );
+}
+
 function YearGrid({
+  onSelectDate,
   commitMap,
   scrollViewRef,
 }: {
+  onSelectDate: (day: GridDay) => void;
   commitMap: Record<string, number>;
   scrollViewRef: React.RefObject<ScrollView | null>;
 }) {
+  const theme = useTheme();
+  const yg = useYg();
   const gridWeeks = React.useMemo(() => {
     const today = new Date();
     const endDate = new Date(today);
@@ -115,9 +160,12 @@ function YearGrid({
             {gridWeeks.map((week, wIdx) => (
               <View key={wIdx} style={yg.gridColumn}>
                 {week.map((day, dIdx) => (
-                  <View
+                  <Pressable
                     key={dIdx}
-                    style={[yg.dayCell, { backgroundColor: cellColor(day.count) }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={dateTitle(day.date)}
+                    onPress={() => onSelectDate(day)}
+                    style={({ pressed }) => [yg.dayCell, { backgroundColor: cellColor(day.count, theme) }, pressed && { opacity: 0.7 }]}
                   />
                 ))}
               </View>
@@ -129,36 +177,40 @@ function YearGrid({
   );
 }
 
-const yg = StyleSheet.create({
+const useYg = themed(theme => StyleSheet.create({
   gridContainer: { flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   weekdayLabels: { justifyContent: 'space-between', paddingVertical: 22, width: 26 },
   weekdayText: {
-    color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_700Bold',
+    color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold',
     lineHeight: 9, textAlign: 'right',
   },
   gridScroll: { paddingRight: 10 },
   monthsRow: { height: 18, position: 'relative', marginBottom: 4 },
-  monthLabel: { position: 'absolute', color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_700Bold' },
+  monthLabel: { position: 'absolute', color: theme.muted, fontSize: 9, fontFamily: 'Montserrat_700Bold' },
   columnsMatrix: { flexDirection: 'row', gap: 4 },
   gridColumn: { gap: 4 },
   dayCell: { width: 9, height: 9, borderRadius: 3 },
-});
+}));
 
 // ─── Month Grid ───────────────────────────────────────────────────────────────
 
 function MonthGrid({
+  onSelectDate,
   commitMap,
   viewYear,
   viewMonth,
   onPrev,
   onNext,
 }: {
+  onSelectDate: (day: GridDay) => void;
   commitMap: Record<string, number>;
   viewYear: number;
   viewMonth: number;
   onPrev: () => void;
   onNext: () => void;
 }) {
+  const theme = useTheme();
+  const mg = useMg();
   const today = new Date();
   const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
 
@@ -212,7 +264,7 @@ function MonthGrid({
           hitSlop={8}
           style={({ pressed }) => [mg.navBtn, pressed && mg.navBtnPressed]}
         >
-          <MaterialIcons name="chevron-left" size={20} color="#409cff" />
+          <MaterialIcons name="chevron-left" size={20} color={theme.accent} />
         </Pressable>
 
         <View style={mg.monthNameWrap}>
@@ -229,7 +281,7 @@ function MonthGrid({
           hitSlop={8}
           style={({ pressed }) => [mg.navBtn, pressed && mg.navBtnPressed, isCurrentMonth && mg.navBtnDisabled]}
         >
-          <MaterialIcons name="chevron-right" size={20} color={isCurrentMonth ? '#48484a' : '#409cff'} />
+          <MaterialIcons name="chevron-right" size={20} color={isCurrentMonth ? theme.border : theme.accent} />
         </Pressable>
       </View>
 
@@ -261,22 +313,28 @@ function MonthGrid({
               return <View key={cIdx} style={mg.emptyCell} />;
             }
             const isToday = toLocalDateStr(today) === cell.dateStr;
+            const ink = cell.count >= 3 ? theme.onAccent : theme.text;
             return (
-              <View
+              <Pressable
                 key={cIdx}
-                style={[
+                accessibilityRole="button"
+                accessibilityLabel={dateTitle(cell.date)}
+                accessibilityHint="Shows routines and sets logged on this date"
+                onPress={() => onSelectDate(cell)}
+                style={({ pressed }) => [
                   mg.dayCell,
-                  { backgroundColor: cellColor(cell.count) },
+                  { backgroundColor: cellColor(cell.count, theme) },
                   isToday && mg.todayCell,
+                  pressed && { opacity: 0.7 },
                 ]}
               >
-                <Text style={[mg.dayNum, cell.count > 0 && mg.dayNumActive]}>
+                <Text style={[mg.dayNum, cell.count > 0 && { color: ink }]}>
                   {cell.date.getDate()}
                 </Text>
                 {cell.count > 0 && (
-                  <Text style={mg.commitCount}>{cell.count}</Text>
+                  <Text style={[mg.commitCount, { color: ink }]}>{cell.count}</Text>
                 )}
-              </View>
+              </Pressable>
             );
           })}
         </View>
@@ -285,7 +343,7 @@ function MonthGrid({
   );
 }
 
-const mg = StyleSheet.create({
+const useMg = themed(theme => StyleSheet.create({
   navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   navBtn: {
     width: 40,
@@ -293,25 +351,25 @@ const mg = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1a2635',
+    backgroundColor: theme.tint,
   },
-  navBtnPressed: { backgroundColor: '#1a2939' },
+  navBtnPressed: { backgroundColor: theme.tint },
   navBtnDisabled: { opacity: 0.35 },
   monthNameWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  monthName: { color: '#ffffff', fontSize: 16, fontFamily: 'Montserrat_800ExtraBold' },
-  currentDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#30d158' },
+  monthName: { color: theme.text, fontSize: 16, fontFamily: 'Montserrat_800ExtraBold' },
+  currentDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.actionBright },
   statsStrip: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 0, backgroundColor: '#252527', borderRadius: 16, borderWidth: 1,
+    gap: 0, backgroundColor: theme.raised, borderRadius: 16, borderWidth: 1,
     borderColor: 'transparent', paddingVertical: 10, marginBottom: 14,
   },
   statItem: { flex: 1, alignItems: 'center', gap: 1 },
-  statVal: { color: '#dae3ee', fontSize: 14, fontFamily: 'Montserrat_900Black' },
-  statLbl: { color: '#98989f', fontSize: 8, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
-  statDivider: { width: 1, height: 22, backgroundColor: '#333335' },
+  statVal: { color: theme.text, fontSize: 14, fontFamily: 'Montserrat_900Black' },
+  statLbl: { color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
+  statDivider: { width: 1, height: 22, backgroundColor: theme.border },
   dayHeaders: { flexDirection: 'row', marginBottom: 4 },
   dayHeaderText: {
-    flex: 1, textAlign: 'center', color: '#98989f',
+    flex: 1, textAlign: 'center', color: theme.muted,
     fontSize: 10, fontFamily: 'Montserrat_700Bold',
   },
   calRow: { flexDirection: 'row', marginBottom: 4 },
@@ -321,19 +379,21 @@ const mg = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: 1,
     borderWidth: 1, borderColor: 'transparent',
   },
-  todayCell: { borderColor: '#409cff', borderWidth: 1.5 },
-  dayNum: { color: '#98989f', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
-  dayNumActive: { color: '#ffffff' },
-  commitCount: { color: '#ffffff', fontSize: 8, fontFamily: 'Montserrat_700Bold' },
-});
+  todayCell: { borderColor: theme.accent, borderWidth: 1.5 },
+  dayNum: { color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  commitCount: { fontSize: 12, lineHeight: 14, fontFamily: 'Montserrat_700Bold' },
+}));
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) {
+  const theme = useTheme();
+  const s = useS();
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<ImprovementLog[]>([]);
   const [history, setHistory] = useState<SetLog[]>([]);
   const [commitMap, setCommitMap] = useState<Record<string, number>>({});
+  const [selectedDate, setSelectedDate] = useState<GridDay | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('month');
   // Activity (commits, calendar, feed) is what History opens on; Progress is the per-exercise list.
   const [section, setSection] = useState<'activity' | 'progress'>('activity');
@@ -385,23 +445,25 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
   };
 
   const index = React.useMemo(() => indexHistory(workoutDays, history, getIdMap()), [workoutDays, history]);
-  const activity = React.useMemo(() => recentActivity(index, logs), [index, logs]);
+  const byDate = React.useMemo(() => activityByDate(index, logs), [index, logs]);
+  const activity = React.useMemo(() => recentActivity(byDate), [byDate]);
+  const selectedDay = selectedDate && byDate.get(selectedDate.dateStr);
 
   // Overall stats
   const totalImprovements = logs.length;
   const activeDays = Object.keys(commitMap).length;
   const week = weekStats(history.map((l) => toLocalDateStr(new Date(l.loggedAt))), today);
   const stats = [
-    { key: 'commits', icon: 'commit', color: '#30d158', value: totalImprovements, label: 'TOTAL COMMITS', a11y: `${totalImprovements} total commits` },
-    { key: 'days', icon: 'event-available', color: '#409cff', value: activeDays, label: 'ACTIVE DAYS', a11y: `${activeDays} active days` },
-    { key: 'week', icon: 'date-range', color: '#409cff', value: week.daysThisWeek, label: 'THIS WEEK', a11y: `${week.daysThisWeek} workout days this week` },
-    { key: 'streak', icon: 'local-fire-department', color: '#ff9f0a', value: week.streakWeeks, label: 'WEEK STREAK', a11y: `${week.streakWeeks} week streak` },
+    { key: 'commits', icon: 'commit', color: theme.actionBright, value: totalImprovements, label: 'TOTAL COMMITS', a11y: `${totalImprovements} total commits` },
+    { key: 'days', icon: 'event-available', color: theme.accent, value: activeDays, label: 'ACTIVE DAYS', a11y: `${activeDays} active days` },
+    { key: 'week', icon: 'date-range', color: theme.accent, value: week.daysThisWeek, label: 'THIS WEEK', a11y: `${week.daysThisWeek} workout days this week` },
+    { key: 'streak', icon: 'local-fire-department', color: theme.warn, value: week.streakWeeks, label: 'WEEK STREAK', a11y: `${week.streakWeeks} week streak` },
   ] as const;
 
   if (loading) {
     return (
       <View style={s.center}>
-        <ActivityIndicator size="large" color="#409cff" />
+        <ActivityIndicator size="large" color={theme.accent} />
         <Text style={s.loadingText}>Loading history logs…</Text>
       </View>
     );
@@ -413,7 +475,7 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
       {/* Offline: say what is shown (the phone's copy, and how old it is) */}
       {cachedAt !== null && (
         <GlassCard tone="warn" radius={18} style={s.offlineCard}>
-          <MaterialIcons name="cloud-off" size={20} color="#ff9f0a" />
+          <MaterialIcons name="cloud-off" size={20} color={theme.warn} />
           <Text style={s.offlineText}>
             Couldn&apos;t reach the server. Showing history saved on this phone ({formatAgo(cachedAt)}) plus workouts waiting to sync.
           </Text>
@@ -432,7 +494,7 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
               accessibilityState={{ selected: on }}
               style={({ pressed }) => [s.segmentBtn, on && s.segmentBtnOn, pressed && s.switchLinkPressed]}
             >
-              <MaterialIcons name={key === 'activity' ? 'commit' : 'show-chart'} size={18} color={on ? colors.accent : colors.muted} />
+              <MaterialIcons name={key === 'activity' ? 'commit' : 'show-chart'} size={18} color={on ? theme.accent : theme.muted} />
               <Text style={[s.segmentText, on && s.segmentTextOn]}>{key === 'activity' ? 'Activity' : 'Progress'}</Text>
             </Pressable>
           );
@@ -443,11 +505,22 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
         <ProgressOverview index={index} />
       ) : (
         <>
+        {/* ── Overall Stats ── */}
+        <View style={s.statsGrid}>
+          {stats.map((st) => (
+            <GlassCard key={st.key} radius={20} style={s.statsCard} accessible accessibilityLabel={st.a11y}>
+              <MaterialIcons name={st.icon} size={18} color={st.color} />
+              <Text style={s.statsVal}>{st.value}</Text>
+              <Text style={s.statsLabel}>{st.label}</Text>
+            </GlassCard>
+          ))}
+        </View>
+
         {/* ── Contribution Card ── */}
         <GlassCard style={s.card}>
           {/* Card heading + switch link */}
           <View style={s.cardHeadingRow}>
-            <Text style={s.cardTitle}>Commit History</Text>
+            <Text style={s.cardTitle}>Training calendar</Text>
             <Pressable
               onPress={() => setViewMode(viewMode === 'year' ? 'month' : 'year')}
               accessibilityRole="button"
@@ -461,20 +534,21 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
               <MaterialIcons
                 name={viewMode === 'year' ? 'calendar-today' : 'date-range'}
                 size={14}
-                color="#409cff"
+                color={theme.accent}
               />
             </Pressable>
           </View>
           <Text style={s.cardSubtitle}>
             {viewMode === 'year'
-              ? 'Your exercise improvements over the past 12 months'
-              : 'Daily activity for the selected month'}
+              ? 'Commits over the past 12 months'
+              : 'Daily commits'}
           </Text>
 
           {viewMode === 'year' ? (
-            <YearGrid commitMap={commitMap} scrollViewRef={scrollViewRef} />
+            <YearGrid onSelectDate={setSelectedDate} commitMap={commitMap} scrollViewRef={scrollViewRef} />
           ) : (
             <MonthGrid
+              onSelectDate={setSelectedDate}
               commitMap={commitMap}
               viewYear={viewYear}
               viewMonth={viewMonth}
@@ -487,22 +561,11 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
           <View style={s.legendRow}>
             <Text style={s.legendText}>Less</Text>
             {[0, 1, 2, 3, 4].map((n) => (
-              <View key={n} style={[s.legendCell, { backgroundColor: cellColor(n) }]} />
+              <View key={n} style={[s.legendCell, { backgroundColor: cellColor(n, theme) }]} />
             ))}
             <Text style={s.legendText}>More</Text>
           </View>
         </GlassCard>
-
-        {/* ── Overall Stats ── */}
-        <View style={s.statsGrid}>
-          {stats.map((st) => (
-            <GlassCard key={st.key} radius={20} style={s.statsCard} accessible accessibilityLabel={st.a11y}>
-              <MaterialIcons name={st.icon} size={18} color={st.color} />
-              <Text style={s.statsVal}>{st.value}</Text>
-              <Text style={s.statsLabel}>{st.label}</Text>
-            </GlassCard>
-          ))}
-        </View>
 
         {/* ── Activity Feed ── */}
         <GlassCard style={s.feedCard}>
@@ -511,44 +574,35 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
 
           {activity.length === 0 ? (
             <View style={s.emptyFeed}>
-              <MaterialIcons name="history" size={24} color="#98989f" />
+              <MaterialIcons name="history" size={24} color={theme.muted} />
               <Text style={s.emptyText}>No activity recorded yet.</Text>
               <Text style={s.emptySubtext}>Your set activity logs will show up here.</Text>
             </View>
           ) : (
             activity.map(([key, day]) => (
               <View key={key} style={s.dateGroup}>
-                <Text style={s.groupHeader}>{day.date.toLocaleDateString(undefined, {
-                  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-                })}</Text>
-                {[...day.routines].map(([routineId, routine]) => (
-                  <HistoryGroup key={routineId} title={routine.name} count={routine.exercises.size}>
-                    <View style={s.activityDivider} />
-                    {[...routine.exercises].map(([exerciseId, exercise]) => (
-                      <View key={exerciseId} style={s.feedInfo}>
-                        <View style={s.exerciseHeading}>
-                          <View style={s.exerciseDot} />
-                          <Text style={s.exerciseName}>{exercise.name}</Text>
-                        </View>
-                        {exercise.pending && <GlassChip label="Waiting to sync" icon="cloud-off" tone="warn" style={s.pendingChip} />}
-                        {exercise.sets.map(set => (
-                          <Text key={set.id} style={s.setDetails}>
-                            {set.setNumber === null ? 'Commit' : `Set ${set.setNumber}`}
-                            {' · '}
-                            {set.weight !== null ? `${formatValue(set.weight)} kg` : ''}
-                            {set.weight !== null && set.reps !== null ? ' × ' : ''}
-                            {set.reps !== null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : ''}
-                            {set.weight === null && set.reps === null ? 'No set details' : ''}
-                          </Text>
-                        ))}
-                      </View>
-                    ))}
-                  </HistoryGroup>
-                ))}
+                <Text style={s.groupHeader}>{dateTitle(day.date)}</Text>
+                <RoutineList day={day} />
               </View>
             ))
           )}
         </GlassCard>
+
+        {selectedDate && (
+          <GlassSheet visible onClose={() => setSelectedDate(null)} closeLabel="Close day details">
+            <View style={s.dayHeading}>
+              <Text accessibilityRole="header" style={s.dayTitle}>{dateTitle(selectedDate.date)}</Text>
+              <GlassIconButton icon="close" accessibilityLabel="Close workout details" onPress={() => setSelectedDate(null)} />
+            </View>
+            <ScrollView style={s.dayScroll} contentContainerStyle={s.dayContent} nestedScrollEnabled>
+              {selectedDay ? (
+                <RoutineList day={selectedDay} />
+              ) : (
+                <Text style={s.emptySubtext}>No workouts logged for this date.</Text>
+              )}
+            </ScrollView>
+          </GlassSheet>
+        )}
         </>
       )}
     </ScrollView>
@@ -557,19 +611,19 @@ export default function History({ workoutDays }: { workoutDays: WorkoutDay[] }) 
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themed(theme => StyleSheet.create({
   container: { paddingBottom: TAB_SCREEN_BOTTOM_PADDING, gap: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   offlineCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
-  offlineText: { flex: 1, color: '#ffc85c', fontSize: 13, lineHeight: 18, fontFamily: 'Montserrat_700Bold' },
-  loadingText: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  offlineText: { flex: 1, color: theme.warn, fontSize: 13, lineHeight: 18, fontFamily: 'Montserrat_700Bold' },
+  loadingText: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 
   segment: {
     flexDirection: 'row',
     gap: 4,
     padding: 4,
     borderRadius: radii.pill,
-    backgroundColor: '#1c1c1e',
+    backgroundColor: theme.surface,
     borderWidth: 1,
     borderColor: 'transparent',
   },
@@ -584,15 +638,15 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  segmentBtnOn: { backgroundColor: glass.accentFill, borderColor: 'transparent'},
-  segmentText: { color: colors.muted, fontSize: 14, fontFamily: fonts.bold },
-  segmentTextOn: { color: colors.accent, fontFamily: fonts.extraBold },
+  segmentBtnOn: { backgroundColor: theme.tint, borderColor: 'transparent'},
+  segmentText: { color: theme.muted, fontSize: 14, fontFamily: fonts.bold },
+  segmentTextOn: { color: theme.accent, fontFamily: fonts.extraBold },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statsCard: {
     flexBasis: '47%', flexGrow: 1, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2,
   },
-  statsVal: { color: '#ffffff', fontSize: 24, fontFamily: 'Montserrat_900Black' },
-  statsLabel: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
+  statsVal: { color: theme.text, fontSize: 24, fontFamily: 'Montserrat_900Black' },
+  statsLabel: { color: theme.muted, fontSize: 12, lineHeight: 17, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
 
   // Switch link
   cardHeadingRow: {
@@ -602,11 +656,11 @@ const s = StyleSheet.create({
   switchLink: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     minHeight: 36, paddingHorizontal: 12, borderRadius: 999,
-    backgroundColor: '#1a2939', borderWidth: 1, borderColor: 'transparent',
+    backgroundColor: theme.tint, borderWidth: 1, borderColor: 'transparent',
   },
   switchLinkPressed: { opacity: 0.6 },
   switchLinkText: {
-    color: '#409cff',
+    color: theme.accent,
     fontSize: 12,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -615,38 +669,42 @@ const s = StyleSheet.create({
   card: {
     padding: 16,
   },
-  cardTitle: { color: '#ffffff', fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
+  cardTitle: { flexShrink: 1, color: theme.text, fontSize: 17, fontFamily: 'Montserrat_800ExtraBold' },
   cardSubtitle: {
-    color: '#98989f', fontSize: 12,
+    color: theme.muted, fontSize: 12,
     lineHeight: 17, fontFamily: 'Inter_400Regular',
     marginTop: 4, marginBottom: 14,
   },
 
   // Legend
   legendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 12 },
-  legendText: { color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_700Bold', marginHorizontal: 2 },
+  legendText: { color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold', marginHorizontal: 2 },
   legendCell: { width: 10, height: 10, borderRadius: 3 },
 
   // Feed card
   feedCard: {
     padding: 16, minHeight: 200,
   },
-  feedTitle: { color: '#ffffff', fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
-  feedSub: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular', marginBottom: 14, marginTop: 4 },
+  feedTitle: { color: theme.text, fontSize: 18, fontFamily: 'Montserrat_800ExtraBold' },
+  feedSub: { color: theme.muted, fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular', marginBottom: 14, marginTop: 4 },
   emptyFeed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 8 },
-  emptyText: { color: '#dae3ee', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
-  emptySubtext: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  emptyText: { color: theme.text, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  emptySubtext: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 
-  dateGroup: { marginBottom: 12, paddingHorizontal: 12, paddingTop: 12, backgroundColor: glass.fillPressed, borderRadius: radii.sm },
+  dayHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  dayTitle: { flex: 1, color: theme.text, fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 25 },
+  dayScroll: { flexShrink: 1, flexGrow: 0, backgroundColor: theme.surface, borderRadius: radii.md },
+  dayContent: { paddingHorizontal: 14, paddingVertical: 10 },
+  dateGroup: { marginBottom: 12, paddingHorizontal: 12, paddingTop: 12, backgroundColor: theme.raised, borderRadius: radii.sm },
   groupHeader: {
-    color: '#409cff', fontSize: 12, lineHeight: 17, fontFamily: fonts.bold, letterSpacing: 0.4,
+    color: theme.accent, fontSize: 12, lineHeight: 17, fontFamily: fonts.bold, letterSpacing: 0.4,
   },
   pendingChip: { alignSelf: 'flex-start', marginTop: 4 },
   feedInfo: { gap: 4, paddingVertical: 4 },
-  activityDivider: { height: 1, backgroundColor: colors.textStrong },
+  activityDivider: { height: 1, backgroundColor: theme.text },
   exerciseHeading: { flexDirection: 'row', gap: 8 },
-  exerciseDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: colors.actionBright },
-  exerciseName: { flex: 1, color: colors.textStrong, fontSize: 14, lineHeight: 20, fontFamily: fonts.bold },
-  setDetails: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  exerciseDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: theme.actionBright },
+  exerciseName: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.bold },
+  setDetails: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
 
-});
+}));

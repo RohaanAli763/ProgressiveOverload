@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Sheen } from '../ui/Glass';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 import { formatClock, remainingSec, REST_ADJUST_SEC, spokenDuration } from '../../lib/session';
-import { useA11y } from '../../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../../accessibility/A11yContext';
 
 // Rest countdown pinned to the bottom of the screen (thumb zone).
 // Time is computed from a timestamp, so it stays right if the app was in the background.
@@ -24,6 +24,8 @@ export default function RestTimer({
   onSkip: () => void;
   onFinished: () => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const [now, setNow] = useState(() => Date.now());
   const firedRef = useRef(false);
   const { prefs } = useA11y();
@@ -54,7 +56,7 @@ export default function RestTimer({
       <View style={[styles.bar, styles.barDone]}>
         <LinearGradient
           pointerEvents="none"
-          colors={['#228639', '#228639']}
+          colors={[theme.action, theme.action]}
           style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
         />
         <MaterialIcons name="notifications-active" size={22} color="#fff" />
@@ -128,7 +130,7 @@ export default function RestTimer({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -138,7 +140,7 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     minHeight: MIN_TOUCH_TARGET + 24,
     borderRadius: 24,
-    backgroundColor: '#050505',
+    backgroundColor: theme.bg,
     borderWidth: 1,
     borderColor: 'transparent',
     overflow: 'hidden',
@@ -146,7 +148,7 @@ const styles = StyleSheet.create({
   },
   barReversed: { flexDirection: 'row-reverse' },
   barDone: {
-    backgroundColor: '#228639',
+    backgroundColor: theme.action,
     borderColor: 'transparent',
     justifyContent: 'center',
     paddingHorizontal: 18,
@@ -159,13 +161,13 @@ const styles = StyleSheet.create({
     bottom: 6,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#2e2e30',
+    backgroundColor: theme.raised,
     overflow: 'hidden',
   },
   progress: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#409cff',
+    backgroundColor: theme.accent,
   },
   adjustBtn: {
     width: MIN_TOUCH_TARGET + 4,
@@ -173,25 +175,25 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#2a2a2b',
+    backgroundColor: theme.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  adjustText: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  adjustText: { color: theme.text, fontSize: 15, fontFamily: 'Montserrat_700Bold' },
   center: { flex: 1, alignItems: 'center' },
-  label: { color: '#98989f', fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6 },
-  time: { color: '#ffffff', fontSize: 30, fontFamily: 'Montserrat_900Black', letterSpacing: -0.5 },
+  label: { color: theme.muted, fontSize: 10, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6 },
+  time: { color: theme.text, fontSize: 30, fontFamily: 'Montserrat_900Black', letterSpacing: -0.5 },
   skipBtn: {
     height: MIN_TOUCH_TARGET,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skipText: { color: '#409cff', fontSize: 12, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
+  skipText: { color: theme.accent, fontSize: 12, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
   doneText: {
     flex: 1,
     color: '#fff',
@@ -206,7 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { opacity: 0.75 },
-});
+}));
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({

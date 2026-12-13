@@ -19,7 +19,7 @@ type Entry = { name: string; routine: string; routineId: string; group: string }
 type ActivitySet = Pick<SetLog, 'id' | 'weight' | 'reps'> & { setNumber: number | null };
 type ActivityExercise = { name: string; sets: ActivitySet[]; pending: boolean };
 type Routine = { name: string; exercises: Map<string, ActivityExercise> };
-type ActivityDay = { date: Date; routines: Map<string, Routine> };
+export type ActivityDay = { date: Date; routines: Map<string, Routine> };
 export type HistorySort = 'best' | 'improved';
 
 export function indexHistory(days: WorkoutDay[], logs: SetLog[], ids: Record<string, string>) {
@@ -50,7 +50,7 @@ export function indexHistory(days: WorkoutDay[], logs: SetLog[], ids: Record<str
 
 export type HistoryIndex = ReturnType<typeof indexHistory>;
 
-export function recentActivity({ entries, sets, ids }: HistoryIndex, commits: ImprovementLog[]) {
+export function activityByDate({ entries, sets, ids }: HistoryIndex, commits: ImprovementLog[]) {
   const days = new Map<string, ActivityDay>();
   function add(id: string, name: string | null, date: Date, set: ActivitySet, pending: boolean) {
     const key = toLocalDateStr(date);
@@ -83,15 +83,18 @@ export function recentActivity({ entries, sets, ids }: HistoryIndex, commits: Im
       id: commit.id, weight: commit.weight, reps: commit.reps, setNumber: null,
     }, false);
   }
-  const recent = [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).slice(0, 7);
-  for (const [, day] of recent) {
+  for (const day of days.values()) {
     for (const routine of day.routines.values()) {
       for (const exercise of routine.exercises.values()) {
         exercise.sets.sort((a, b) => (a.setNumber ?? 0) - (b.setNumber ?? 0));
       }
     }
   }
-  return recent;
+  return days;
+}
+
+export function recentActivity(days: Map<string, ActivityDay>) {
+  return [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).slice(0, 7);
 }
 
 export function historyRows({ entries, sets }: HistoryIndex) {

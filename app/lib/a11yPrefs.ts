@@ -1,8 +1,11 @@
+import { themes, type ThemeName } from '../theme/tokens';
+
 // Central accessibility preferences. Covers permanent, temporary and situational impairments.
 // Text size is not here on purpose: the app follows the phone's own font size setting.
 export type WeightStep = 1 | 1.25 | 2.5 | 5;
 
 export type A11yPrefs = {
+  theme: ThemeName;
   highContrast: boolean; // low vision, bright gym lighting
   reduceMotion: boolean; // vestibular disorders
   leftHanded: boolean; // main buttons (Save, Skip) move to the left thumb
@@ -13,6 +16,7 @@ export type A11yPrefs = {
 };
 
 export const defaultPrefs: A11yPrefs = {
+  theme: 'volt',
   highContrast: false,
   reduceMotion: false,
   leftHanded: false,
@@ -43,6 +47,7 @@ export function parsePrefs(raw: string | null, base: A11yPrefs = defaultPrefs): 
   for (const key of BOOL_KEYS) {
     if (typeof obj[key] === 'boolean') prefs[key] = obj[key];
   }
+  if (typeof obj.theme === 'string' && Object.prototype.hasOwnProperty.call(themes, obj.theme)) prefs.theme = obj.theme as ThemeName;
   if (WEIGHT_STEPS.includes(obj.weightStep as WeightStep)) prefs.weightStep = obj.weightStep as WeightStep;
   return prefs;
 }

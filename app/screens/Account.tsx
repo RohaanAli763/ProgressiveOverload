@@ -1,6 +1,9 @@
+import { themes, type ThemeName } from '../theme/tokens';
+import { useA11y, themed } from '../accessibility/A11yContext';
 import React, { useState } from 'react';
 import {
   Alert,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +23,8 @@ interface AccountProps {
 }
 
 export default function Account({ session }: AccountProps) {
+  const { colors: theme, prefs, setPref } = useA11y();
+  const styles = useStyles();
   const [signingOut, setSigningOut] = useState(false);
   const [showA11y, setShowA11y] = useState(false);
   const email = session?.user?.email || 'Logged in user';
@@ -77,6 +82,30 @@ export default function Account({ session }: AccountProps) {
         </View>
       </GlassCard>
 
+      <GlassCard style={styles.card}>
+        <Text style={styles.settingsTitle} accessibilityRole="header">Appearance</Text>
+        <View style={styles.choices} accessibilityRole="radiogroup">
+          {(Object.keys(themes) as ThemeName[]).map(key => {
+            const swatch = themes[key];
+            const selected = prefs.theme === key;
+            const name = key[0].toUpperCase() + key.slice(1);
+            return (
+              <Pressable key={key} accessibilityRole="radio" accessibilityState={{checked: selected}}
+                accessibilityLabel={name} onPress={() => setPref('theme', key)}
+                style={({ pressed }) => [styles.option, selected && styles.selected, pressed && {opacity: 0.75}]}>
+                <View style={[styles.preview, {backgroundColor: swatch.bg}]}>
+                  <View style={[styles.stripe, {backgroundColor: swatch.secondary}]} />
+                  <View style={[styles.stripe, {backgroundColor: swatch.accent}]} />
+                  {selected && <MaterialIcons name="check-circle" size={21} color={swatch.accent} />}
+                </View>
+                <Text style={styles.choiceName}>{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {prefs.highContrast && <Text style={styles.settingsDetail}>High contrast is on. Turn it off in Accessibility to see this theme.</Text>}
+      </GlassCard>
+
       <GlassPressable
         onPress={() => setShowA11y(true)}
         accessibilityRole="button"
@@ -85,18 +114,18 @@ export default function Account({ session }: AccountProps) {
         style={styles.settingsRow}
       >
         <View style={styles.settingsIcon}>
-          <MaterialIcons name="accessibility-new" size={22} color="#409cff" />
+          <MaterialIcons name="accessibility-new" size={22} color={theme.accent} />
         </View>
         <View style={styles.settingsText}>
           <Text style={styles.settingsTitle}>Accessibility</Text>
           <Text style={styles.settingsDetail}>Contrast, voice, left-handed, vibration, weight step</Text>
         </View>
-        <MaterialIcons name="chevron-right" size={22} color="#98989f" />
+        <MaterialIcons name="chevron-right" size={22} color={theme.muted} />
       </GlassPressable>
 
       <GlassCard style={styles.settingsRow} accessible accessibilityLabel={`Sync. ${online ? 'Online' : 'Offline'}. Last synced ${formatAgo(lastSyncedAt)}. ${pending} changes waiting.`}>
         <View style={[styles.settingsIcon, !online && styles.settingsIconWarn]}>
-          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? '#409cff' : '#ff9f0a'} />
+          <MaterialIcons name={online ? 'cloud-done' : 'cloud-off'} size={22} color={online ? theme.accent : theme.warn} />
         </View>
         <View style={styles.settingsText}>
           <Text style={styles.settingsTitle}>Sync</Text>
@@ -110,7 +139,8 @@ export default function Account({ session }: AccountProps) {
       <GlassButton
         label="Sign out"
         icon="logout"
-        variant="danger"
+        variant="glass"
+        textStyle={{color: theme.danger}}
         onPress={handleSignOut}
         loading={signingOut}
         style={styles.signOutButton}
@@ -121,7 +151,13 @@ export default function Account({ session }: AccountProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
+  choices: { flexDirection: 'row', gap: 8 },
+  option: { flex: 1, borderRadius: 16, borderWidth: 2, borderColor: theme.border, padding: 4, gap: 5 },
+  selected: { borderColor: theme.accent, backgroundColor: theme.tint },
+  preview: { height: 54, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden' },
+  stripe: { width: 10, height: 78, transform: [{skewX: '-24deg'}] },
+  choiceName: { ...typography.detail, color: theme.text, fontFamily: 'Montserrat_700Bold', textAlign: 'center', marginBottom: 3 },
   container: {
     gap: 16,
     paddingBottom: TAB_SCREEN_BOTTOM_PADDING,
@@ -139,14 +175,14 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#192c40',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#409cff',
+    color: theme.accent,
     fontSize: 22,
     fontFamily: 'Montserrat_900Black',
   },
@@ -155,7 +191,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emailText: {
-    color: '#ffffff',
+    color: theme.text,
     ...typography.title,
   },
   statusBadge: {
@@ -167,16 +203,16 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#30d158',
+    backgroundColor: theme.actionBright,
   },
   statusText: {
-    color: '#30d158',
+    color: theme.actionBright,
     ...typography.caption,
     fontSize: 13,
   },
   divider: {
     height: 1,
-    backgroundColor: '#38383a',
+    backgroundColor: theme.border,
   },
   infoRow: {
     flexDirection: 'row',
@@ -187,14 +223,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoLabel: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 11,
     fontFamily: 'Montserrat_700Bold',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   infoValue: {
-    color: '#e5e5ea',
+    color: theme.text,
     ...typography.detail,
     marginTop: 4,
   },
@@ -212,13 +248,14 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
-  settingsIconWarn: { backgroundColor: '#40311b' },
+  settingsIconWarn: { backgroundColor: theme.warnFill },
   settingsText: { flex: 1, gap: 4 },
-  settingsTitle: { color: '#ffffff', ...typography.title },
-  settingsDetail: { color: '#98989f', ...typography.detail },
+  settingsTitle: { color: theme.text, ...typography.title },
+  settingsDetail: { color: theme.muted, ...typography.detail },
   signOutButton: {
-    marginTop: 6,
+    backgroundColor: theme.dangerFill,
+    borderColor: theme.dangerFill,
   },
-});
+}));

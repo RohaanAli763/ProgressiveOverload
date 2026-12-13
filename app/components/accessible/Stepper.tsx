@@ -4,7 +4,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 import { stepValue } from '../../lib/wheel';
 import { triggerHaptic } from '../../input/haptics';
-import { useA11y } from '../../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../../accessibility/A11yContext';
 
 // +/- buttons that move one notch along a value list. A second way to adjust a NumberWheel
 // for users who can't fling accurately (tremor, gloves, sweaty hands). Large targets (Fitts's law).
@@ -19,6 +19,8 @@ export default function Stepper({
   label: string;
   onChange: (v: number) => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const hc = useA11y().prefs.highContrast;
   const atMin = value <= values[0];
   const atMax = value >= values[values.length - 1];
@@ -38,7 +40,7 @@ export default function Stepper({
         accessibilityState={{ disabled: atMin }}
         style={({ pressed }) => [styles.btn, hc && hcStyles.btn, atMin && styles.disabled, pressed && styles.pressed]}
       >
-        <MaterialIcons name="remove" size={24} color={hc ? '#ffffff' : '#e5e5ea'} />
+        <MaterialIcons name="remove" size={24} color={theme.text} />
       </Pressable>
       <Pressable
         onPress={() => press(1)}
@@ -48,13 +50,13 @@ export default function Stepper({
         accessibilityState={{ disabled: atMax }}
         style={({ pressed }) => [styles.btn, hc && hcStyles.btn, atMax && styles.disabled, pressed && styles.pressed]}
       >
-        <MaterialIcons name="add" size={24} color={hc ? '#ffffff' : '#e5e5ea'} />
+        <MaterialIcons name="add" size={24} color={theme.text} />
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   btn: {
     flex: 1,
@@ -62,13 +64,13 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#2a2a2b',
+    backgroundColor: theme.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabled: { opacity: 0.35 },
   pressed: { opacity: 0.75, transform: [{ scale: 0.96 }] },
-});
+}));
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({

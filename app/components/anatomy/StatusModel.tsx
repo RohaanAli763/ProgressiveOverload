@@ -1,13 +1,15 @@
 /* eslint-disable react/no-unknown-property -- React Three Fiber scene attributes */
 import { Asset } from 'expo-asset';
 import { useLoader, useThree } from '@react-three/fiber';
-import React, { Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
-import { Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, SRGBColorSpace, TextureLoader, Vector2, Vector3 } from 'three';
+import { BufferAttribute, Color, Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, SRGBColorSpace, TextureLoader, Vector2, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { isMuscle, statusColors, type Muscle, type ProgressStatus } from './statusData';
+import { DisplayFloor } from './DisplayFloor';
+import type { Palette } from '../../theme/tokens';
+import { isMuscle, statusColor, type Muscle, type ProgressStatus } from './statusData';
 import StatusCanvas from './StatusCanvas';
-import type { Point } from '../../lib/statusLayout';
+import type { Point, StatusZoom } from '../../lib/statusLayout';
 import type { ModelPoint, MuscleAnchor } from './StatusLabels';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro static asset
@@ -55,8 +57,9 @@ const backAnchors: AnchorSpec[] = [
 ];
 
 type ModelProps = {
+  palette: Palette;
   rotation: number;
-  zoom: number;
+  zoom: StatusZoom;
   selected: Muscle | null;
   statuses: Record<Muscle, ProgressStatus>;
   registerPick: (picker: PickMuscle | null) => void;
@@ -73,24 +76,49 @@ export default function StatusViewer(props: ModelProps) {
   );
 }
 
-function StatusModel({ rotation, zoom, selected, statuses, registerPick, showLabels, selectedPoint, onProject }: ModelProps) {
+function StatusModel({ palette, rotation, zoom, selected, statuses, registerPick, showLabels, selectedPoint, onProject }: ModelProps) {
   const { scene } = useLoader(GLTFLoader, source as string);
   const texture = useLoader(FiberMapLoader, textureSource as string);
   const { camera, size, invalidate } = useThree();
+  useLayoutEffect(() => {
+    if (!size.width || !size.height) return;
+    const w = size.width * zoom.scale;
+    const h = size.height * zoom.scale;
+    camera.setViewOffset(w, h, zoom.x * w, zoom.y * h, size.width, size.height);
+    invalidate();
+  }, [camera, size, zoom, invalidate]);
+
   const model = useMemo(() => {
     const copy = scene.clone();
     copy.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.material = object.name.startsWith(seamPrefix)
         ? new MeshBasicMaterial({ color: '#ccd2d3', toneMapped: false })
-        : new MeshStandardMaterial({ map: texture, roughness: 0.78, toneMapped: false });
+        : new MeshStandardMaterial({ map: texture, roughness: 0.78, toneMapped: false, vertexColors: object.name === 'neutral' });
+      if (object.name === 'neutral') {
+        // Atlas V4 packs the head, pelvis, knees, hands and feet into one mesh.
+        // Only tint the central regions, leaving the cached GLB and picking IDs intact.
+        const geometry = object.geometry.clone();
+        const positions = geometry.getAttribute('position');
+        const tint = new BufferAttribute(new Float32Array(positions.count * 3), 3);
+        const idle = new Color(statusColor(palette, 'untargeted'));
+        const original = new Color(palette.light ? '#bbbfc8' : '#dadcde');
+        for (let i = 0; i < positions.count; i++) {
+          const central = positions.getY(i) > 0.4 && Math.abs(positions.getX(i)) < 0.22;
+          const color = central ? idle : original;
+          tint.setXYZ(i, color.r, color.g, color.b);
+        }
+        geometry.setAttribute('color', tint);
+        object.geometry = geometry;
+      }
     });
     return copy;
-  }, [scene, texture]);
+  }, [scene, texture, palette]);
 
   useEffect(() => () => {
     model.traverse((object) => {
       if (object instanceof Mesh) (object.material as MeshStandardMaterial | MeshBasicMaterial).dispose();
+      if (object instanceof Mesh && object.name === 'neutral') object.geometry.dispose();
     });
   }, [model]);
 
@@ -100,11 +128,11 @@ function StatusModel({ rotation, zoom, selected, statuses, registerPick, showLab
       const material = object.material as MeshStandardMaterial;
       const name = object.name;
       // Restore luminance lost when multiplying the grey fiber map by a tint.
-      material.color.set(isMuscle(name) ? statusColors[statuses[name]] : '#dadcde')
+      material.color.set(isMuscle(name) ? statusColor(palette, statuses[name]) : '#ffffff')
         .multiplyScalar(name === selected ? 2.5 : 1.85);
     });
     invalidate();
-  }, [model, statuses, selected, invalidate]);
+  }, [model, statuses, selected, invalidate, palette]);
 
   useEffect(() => {
     const ray = new Raycaster();
@@ -135,8 +163,11 @@ function StatusModel({ rotation, zoom, selected, statuses, registerPick, showLab
       <ambientLight intensity={1.45} />
       <directionalLight position={[-3, 5, 4]} intensity={3.2} />
       <directionalLight position={[3, 4, -4]} intensity={3.1} />
-      <group rotation={[0, rotation, 0]} position={[0, 0.105, 0]} scale={zoom * 0.94}>
-        <primitive object={model} position={[0, -0.94, 0]} />
+      <group position={[0, 0.075, 0]} scale={0.94}>
+        <DisplayFloor palette={palette} rotation={rotation} />
+        <group rotation={[0, rotation, 0]}>
+          <primitive object={model} position={[0, -0.94, 0]} />
+        </group>
       </group>
     </>
   );

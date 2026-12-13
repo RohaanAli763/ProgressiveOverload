@@ -1,7 +1,9 @@
+import { Reveal } from './ui/Reveal';
+import { useTheme, themed } from '../accessibility/A11yContext';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, typography } from '../theme/glass';
+import { fonts, typography } from '../theme/glass';
 
 export default function HistoryGroup({ title, count, children, searching = false }: {
   title: string;
@@ -9,6 +11,8 @@ export default function HistoryGroup({ title, count, children, searching = false
   children: React.ReactNode;
   searching?: boolean;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [hiddenInSearch, setHiddenInSearch] = useState(false);
   const expanded = searching ? !hiddenInSearch : open;
@@ -23,17 +27,17 @@ export default function HistoryGroup({ title, count, children, searching = false
       >
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.count}>{count}</Text>
-        <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={22} color={colors.muted} />
+        <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={22} color={theme.muted} />
       </Pressable>
-      {expanded && <View style={styles.body}>{children}</View>}
+      {expanded && <Reveal><View style={styles.body}>{children}</View></Reveal>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8 },
-  title: { flex: 1, fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.textStrong },
-  count: { ...typography.detail, fontFamily: fonts.bodySemiBold, color: colors.muted },
+  title: { flex: 1, fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: theme.text },
+  count: { ...typography.detail, fontFamily: fonts.bodySemiBold, color: theme.muted },
   body: { paddingBottom: 10, gap: 10 },
   pressed: { opacity: 0.75 },
-});
+}));

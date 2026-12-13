@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../accessibility/A11yContext';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +21,8 @@ interface AuthProps {
 }
 
 export default function Auth({ onSuccess }: AuthProps) {
+  const theme = useTheme();
+  const styles = useStyles();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -159,7 +162,7 @@ export default function Auth({ onSuccess }: AuthProps) {
 
           {errorMessage ? (
             <View style={styles.errorBox} accessibilityLiveRegion="assertive" accessibilityRole="alert">
-              <MaterialIcons name="error-outline" size={18} color="#ff453a" />
+              <MaterialIcons name="error-outline" size={18} color={theme.danger} />
               <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
           ) : null}
@@ -177,7 +180,7 @@ export default function Auth({ onSuccess }: AuthProps) {
             accessibilityState={{ disabled: loading, busy: loading }}
           >
             {loading ? (
-              <ActivityIndicator color="#121214" size="small" />
+              <ActivityIndicator color={theme.surface} size="small" />
             ) : (
               <View style={styles.googleBtnContent}>
                 <View style={styles.googleIconCircle}>
@@ -188,13 +191,13 @@ export default function Auth({ onSuccess }: AuthProps) {
             )}
           </Pressable>
           <View style={styles.offlineNote}>
-            <MaterialIcons name="cloud-off" size={16} color="#98989f" />
+            <MaterialIcons name="cloud-off" size={16} color={theme.muted} />
             <Text style={styles.offlineNoteText}>After you sign in once, everything works offline too.</Text>
           </View>
         </GlassCard>
 
         <View style={styles.footerInfo}>
-          <MaterialIcons name="lock-outline" size={14} color="#98989f" />
+          <MaterialIcons name="lock-outline" size={14} color={theme.muted} />
           <Text style={styles.footerNote}>
             Secured by Supabase Google OAuth Authentication
           </Text>
@@ -204,14 +207,14 @@ export default function Auth({ onSuccess }: AuthProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: theme.bg,
   },
-  logo: { width: 60, height: 60 },
+  logo: { width: 60, height: 60, tintColor: theme.accent },
   offlineNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  offlineNoteText: { flexShrink: 1, color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  offlineNoteText: { flexShrink: 1, color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -226,7 +229,7 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 32,
-    backgroundColor: '#1a2939',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
@@ -235,14 +238,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   appName: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 36,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,
     marginBottom: 8,
   },
   tagline: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 14,
     lineHeight: 20,
     fontFamily: 'Inter_400Regular',
@@ -254,13 +257,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   welcomeTitle: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 20,
     fontFamily: 'Montserrat_800ExtraBold',
     textAlign: 'center',
   },
   welcomeSubtitle: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
@@ -271,7 +274,7 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#372121',
+    backgroundColor: theme.dangerFill,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 12,
@@ -280,7 +283,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   errorText: {
-    color: '#ff453a',
+    color: theme.danger,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
@@ -288,13 +291,13 @@ const styles = StyleSheet.create({
   },
   googleButton: {
     width: '100%',
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.text,
     height: 56,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
-    shadowColor: '#ffffff',
+    shadowColor: theme.text,
     shadowOpacity: 0.15,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
@@ -313,12 +316,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   googleIconText: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 14,
     fontFamily: 'Montserrat_900Black',
   },
   googleButtonText: {
-    color: '#1c1c1e',
+    color: theme.surface,
     fontSize: 15,
     fontFamily: 'Montserrat_700Bold',
     letterSpacing: 0.2,
@@ -337,9 +340,9 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   footerNote: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
   },
-});
+}));

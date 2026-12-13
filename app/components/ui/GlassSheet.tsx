@@ -1,8 +1,8 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useA11y } from '../../accessibility/A11yContext';
-import { colors, fonts, glass, radii } from '../../theme/glass';
+import { useA11y, useTheme, themed } from '../../accessibility/A11yContext';
+import { fonts, glass, radii } from '../../theme/glass';
 import { Sheen } from './Glass';
 
 // Bottom sheet with a frosted panel, grab handle and dimmed backdrop (tap outside or Back closes).
@@ -24,6 +24,8 @@ export default function GlassSheet({
   style?: StyleProp<ViewStyle>;
   closeLabel?: string;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   const hc = prefs.highContrast;
   const insets = useSafeAreaInsets();
@@ -57,7 +59,7 @@ export default function GlassSheet({
           <View style={[styles.handle, hc && { backgroundColor: '#d0d7de' }]} />
           {title ? (
             <View style={styles.header}>
-              <Text style={[styles.title, hc && { color: '#ffffff' }]} accessibilityRole="header">
+              <Text style={[styles.title, hc && { color: theme.text }]} accessibilityRole="header">
                 {title}
               </Text>
               {subtitle ? <Text style={[styles.subtitle, hc && { color: '#d0d7de' }]}>{subtitle}</Text> : null}
@@ -70,7 +72,7 @@ export default function GlassSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     marginHorizontal: 8,
@@ -78,7 +80,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 10,
     borderRadius: radii.xl,
-    backgroundColor: '#050403',
+    backgroundColor: theme.bg,
     borderWidth: 1,
     borderColor: 'transparent',
     overflow: 'hidden',
@@ -89,13 +91,13 @@ const styles = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#545458',
+    backgroundColor: theme.border,
     marginBottom: 12,
   },
   header: { gap: 4, marginBottom: 14 },
-  title: { color: colors.textStrong, fontSize: 20, fontFamily: fonts.black, letterSpacing: -0.2 },
-  subtitle: { color: colors.muted, fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
-});
+  title: { color: theme.text, fontSize: 20, fontFamily: fonts.black, letterSpacing: -0.2 },
+  subtitle: { color: theme.muted, fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
+}));
 
 const hcStyles = StyleSheet.create({
   sheet: { backgroundColor: '#000000', borderColor: '#d0d7de', borderTopColor: '#d0d7de' },

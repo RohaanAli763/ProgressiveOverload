@@ -1,4 +1,4 @@
-import { colors } from '../../theme/glass';
+import type { Palette } from '../../theme/tokens';
 
 export const muscleNames = {
   chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps',
@@ -13,10 +13,12 @@ export const statusLabels = {
   'on-track': 'On track', 'below-goal': 'Declining', untargeted: 'Not targeted',
   logged: 'Needs another session', unlogged: 'No logs yet', loading: 'Loading history', unavailable: 'History unavailable',
 } satisfies Record<ProgressStatus, string>;
-export const statusColors = {
-  'on-track': '#88d8ac', 'below-goal': '#f58e90', untargeted: '#f5bb81',
-  logged: colors.muted, unlogged: colors.muted, loading: colors.muted, unavailable: colors.muted,
-} satisfies Record<ProgressStatus, string>;
+export function statusColor({ muscles }: Palette, status: ProgressStatus) {
+  if (status === 'on-track') return muscles.good;
+  if (status === 'below-goal') return muscles.declining;
+  if (status === 'untargeted') return muscles.idle;
+  return muscles.neutral;
+}
 
 export type ProgressChart = {
   id: string;

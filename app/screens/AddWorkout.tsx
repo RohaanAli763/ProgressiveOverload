@@ -19,8 +19,8 @@ import type { WorkoutDay, MuscleGroup, Exercise } from './Home';
 import { GlassButton, GlassCard, GlassIconButton, GlassPressable, Sheen } from '../components/ui/Glass';
 import { muscleIds, muscleNames, type Muscle } from '../components/anatomy/statusData';
 import { muscleForGroupName } from '../lib/statusProgress';
-import { useA11y } from '../accessibility/A11yContext';
-import { colors, glass, radii, typography } from '../theme/glass';
+import { useA11y, useTheme, themed } from '../accessibility/A11yContext';
+import { radii, typography } from '../theme/glass';
 
 interface AddWorkoutProps {
   initialWorkoutDay?: WorkoutDay | null;
@@ -32,6 +32,8 @@ interface AddWorkoutProps {
 const groupOptions = [...muscleIds].sort((a, b) => muscleNames[a].localeCompare(muscleNames[b]));
 
 export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existingNames = [] }: AddWorkoutProps) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { height } = useWindowDimensions();
   const { colors: palette } = useA11y();
   const [name, setName] = useState(initialWorkoutDay?.name ?? '');
@@ -294,21 +296,20 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.eyebrow}>{initialWorkoutDay ? 'Edit routine' : 'New routine'}</Text>
         <Text style={styles.bigTitle} accessibilityRole="header">
-          {initialWorkoutDay ? 'Edit workout day' : 'New workout day'}
+          {initialWorkoutDay ? 'Edit routine' : 'New routine'}
         </Text>
 
         {/* Basic Info Card */}
         <GlassCard style={styles.infoCard}>
           <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Workout day Name</Text>
+            <Text style={styles.inputLabel}>Routine name</Text>
             <TextInput
               style={styles.textInput}
               value={name}
               onChangeText={setName}
               placeholder="e.g. Push day"
-              placeholderTextColor="#8e8e93"
+              placeholderTextColor={theme.placeholder}
             />
           </View>
 
@@ -318,8 +319,8 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
               style={[styles.textInput, styles.textArea]}
               value={note}
               onChangeText={setNote}
-              placeholder="Add any note for this workout day..."
-              placeholderTextColor="#8e8e93"
+              placeholder="e.g. Pause at the bottom of each rep"
+              placeholderTextColor={theme.placeholder}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
@@ -331,13 +332,13 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
         <View style={styles.builderHeader}>
           <View style={styles.builderTitleRow}>
             <View style={styles.builderIcon}>
-              <MaterialIcons name="view-list" size={18} color="#409cff" />
+              <MaterialIcons name="view-list" size={18} color={theme.accent} />
             </View>
-            <Text style={styles.builderTitle} accessibilityRole="header">Workout structure</Text>
+            <Text style={styles.builderTitle} accessibilityRole="header">Muscle groups</Text>
           </View>
           <View style={styles.groupChip}>
             <Text style={styles.groupChipText}>
-              {muscleGroups.length} {muscleGroups.length === 1 ? 'Group' : 'Groups'}
+              {muscleGroups.length}
             </Text>
           </View>
         </View>
@@ -347,15 +348,15 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
           <GlassPressable
             onPress={openAddMgModal}
             accessibilityRole="button"
-            accessibilityLabel="Workout is empty. Add a muscle group"
+            accessibilityLabel="Add a muscle group"
             style={styles.emptyState}
           >
             <View style={styles.emptyStateCircle}>
-              <MaterialIcons name="add" size={28} color="#30d158" />
+              <MaterialIcons name="add" size={28} color={theme.accent} />
             </View>
-            <Text style={styles.emptyStateTitle}>Workout is empty</Text>
+            <Text style={styles.emptyStateTitle}>Add a muscle group</Text>
             <Text style={styles.emptyStateSubtitle}>
-              Tap here to add a muscle group (like Chest or Quads) to begin building your workout structure.
+              Choose a muscle, then add its exercises.
             </Text>
           </GlassPressable>
         ) : (
@@ -372,16 +373,16 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                     style={({ pressed }) => [styles.mgTitleRow, pressed && styles.mgTitleRowPressed]}
                   >
                     <View style={styles.mgIcon}>
-                      <MaterialIcons name="fitness-center" size={16} color="#409cff" />
+                      <MaterialIcons name="fitness-center" size={16} color={theme.accent} />
                     </View>
                     <Text style={styles.mgNameText}>{mg.name}</Text>
-                    <MaterialIcons name="edit" size={14} color="#98989f" style={styles.editMgIcon} />
+                    <MaterialIcons name="edit" size={14} color={theme.muted} style={styles.editMgIcon} />
                   </Pressable>
                   <GlassIconButton
                     icon="delete-outline"
                     tone="clear"
                     size={40}
-                    color="#ff453a"
+                    color={theme.danger}
                     onPress={() => removeMuscleGroup(mg.id)}
                     accessibilityLabel={`Delete muscle group ${mg.name}`}
                   />
@@ -401,7 +402,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                       ]}
                     >
                       <View style={styles.exLeft}>
-                        <MaterialIcons name="drag-indicator" size={18} color="#98989f" />
+                        <MaterialIcons name="drag-indicator" size={18} color={theme.muted} />
                         <View style={styles.exNameContainer}>
                           <Text style={styles.exName}>{ex.name}</Text>
                           {!!ex.prescription && (
@@ -416,7 +417,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                         style={({ pressed }) => [styles.removeExButton, pressed && styles.pressed]}
                         hitSlop={14}
                       >
-                        <MaterialIcons name="close" size={18} color="#98989f" />
+                        <MaterialIcons name="close" size={18} color={theme.muted} />
                       </Pressable>
                     </Pressable>
                   ))}
@@ -433,7 +434,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                     accessibilityLabel={`Add exercise to ${mg.name}`}
                     style={({ pressed }) => [styles.addExButton, pressed && styles.pressed]}
                   >
-                    <MaterialIcons name="add" size={18} color="#409cff" />
+                    <MaterialIcons name="add" size={18} color={theme.accent} />
                     <Text style={styles.addExText}>Add exercise</Text>
                   </Pressable>
                 </View>
@@ -442,18 +443,16 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
           </View>
         )}
 
-        {/* Add Muscle Group Button */}
-        <GlassButton
+        {muscleGroups.length > 0 && <GlassButton
           label="Add muscle group"
           icon="add-circle-outline"
           variant="glass"
           onPress={openAddMgModal}
           style={styles.addMgButton}
-        />
+        />}
 
-        {/* Save Workout Day Button */}
-        <GlassButton
-          label="Save workout day"
+        {muscleGroups.length > 0 && <GlassButton
+          label="Save routine"
           icon="check"
           variant="primary"
           size="lg"
@@ -461,14 +460,14 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
           loading={isSaving}
           style={styles.saveWorkoutDayButton}
           textStyle={styles.bigBtnText}
-        />
+        />}
       </ScrollView>
 
       {/* Saving Overlay Indicator */}
       {isSaving && (
         <View style={styles.savingOverlay}>
           <GlassCard tone="strong" style={styles.savingCard}>
-            <ActivityIndicator size="large" color="#409cff" />
+            <ActivityIndicator size="large" color={theme.accent} />
             <Text style={styles.savingText}>Saving workout...</Text>
           </GlassCard>
         </View>
@@ -509,7 +508,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                     style={({ pressed }) => [styles.groupOption, selected && styles.groupOptionSelected, pressed && styles.pressed]}>
                     <Text style={[styles.groupOptionText, { color: disabled ? palette.muted : palette.text }]}>{muscleNames[id]}</Text>
                     {disabled ? <Text style={[typography.caption, { color: palette.muted }]}>Added</Text>
-                      : selected ? <MaterialIcons name="check" size={22} color={colors.actionBright} /> : null}
+                      : selected ? <MaterialIcons name="check" size={22} color={theme.actionBright} /> : null}
                   </Pressable>
                 );
               })}
@@ -567,7 +566,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                 value={modalExName}
                 onChangeText={setModalExName}
                 placeholder="e.g. Barbell Bench Press"
-                placeholderTextColor="#8e8e93"
+                placeholderTextColor={theme.placeholder}
                 autoFocus
               />
             </View>
@@ -579,7 +578,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
                 value={modalExPresc}
                 onChangeText={setModalExPresc}
                 placeholder="Add a note for this exercise"
-                placeholderTextColor="#8e8e93"
+                placeholderTextColor={theme.placeholder}
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
@@ -587,7 +586,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
             </View>
 
             <View style={styles.modalHintContainer}>
-              <MaterialIcons name="info-outline" size={15} color="#98989f" />
+              <MaterialIcons name="info-outline" size={15} color={theme.muted} />
               <Text style={styles.modalHintText}>
                 You can add weight and reps once you create the workout day.
               </Text>
@@ -604,7 +603,7 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -620,7 +619,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 16,
     fontFamily: 'Montserrat_800ExtraBold',
     textAlign: 'center',
@@ -631,7 +630,7 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   eyebrow: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
@@ -639,7 +638,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   bigTitle: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 32,
     lineHeight: 38,
     fontFamily: 'Montserrat_900Black',
@@ -656,27 +655,27 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   inputLabel: {
-    color: '#98989f',
-    fontSize: 10,
+    color: theme.muted,
+    fontSize: 12,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
     marginLeft: 4,
   },
   textInput: {
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     minHeight: 48,
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
   },
   textArea: {
-    height: 88,
+    height: 68,
     textAlignVertical: 'top',
   },
   modalTextArea: {
@@ -702,15 +701,15 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
   builderTitle: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
   },
   groupChip: {
-    backgroundColor: '#2a2a2b',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     paddingHorizontal: 10,
@@ -718,7 +717,7 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
   },
   groupChipText: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 11,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -734,7 +733,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#1f3927',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
@@ -742,13 +741,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   emptyStateTitle: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 16,
     fontFamily: 'Montserrat_800ExtraBold',
     marginBottom: 6,
   },
   emptyStateSubtitle: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     textAlign: 'center',
@@ -769,7 +768,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#2c2c2d',
+    borderBottomColor: theme.raised,
   },
   mgTitleRow: {
     flexDirection: 'row',
@@ -787,10 +786,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
   mgNameText: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 17,
     fontFamily: 'Montserrat_800ExtraBold',
   },
@@ -811,12 +810,12 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 4,
     borderRadius: 16,
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   exerciseRowPressed: {
-    backgroundColor: '#1a2635',
+    backgroundColor: theme.tint,
   },
   exLeft: {
     flexDirection: 'row',
@@ -830,12 +829,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   exName: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 15,
     fontFamily: 'Montserrat_700Bold',
   },
   exPresc: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     lineHeight: 19,
@@ -848,7 +847,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addExHint: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
@@ -860,7 +859,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: '#1a2939',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
     flexDirection: 'row',
@@ -870,7 +869,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   addExText: {
-    color: '#409cff',
+    color: theme.accent,
     fontSize: 13,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -894,7 +893,7 @@ const styles = StyleSheet.create({
   modalContent: {
     marginHorizontal: 8,
     marginBottom: 8,
-    backgroundColor: '#050403',
+    backgroundColor: theme.bg,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 28,
@@ -903,7 +902,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   modalTitle: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 20,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.2,
@@ -912,7 +911,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   modalLabel: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 10,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.4,
@@ -920,14 +919,14 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   modalInput: {
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     minHeight: 48,
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
   },
@@ -935,7 +934,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#252527',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 16,
@@ -943,7 +942,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   modalHintText: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     flex: 1,
@@ -954,9 +953,9 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
-  groupPicker: { flexGrow: 0, backgroundColor: glass.fillSubtle, borderRadius: radii.md },
+  groupPicker: { flexGrow: 0, backgroundColor: theme.raised, borderRadius: radii.md },
   groupOption: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  groupOptionSelected: { backgroundColor: glass.actionFill },
+  groupOptionSelected: { backgroundColor: theme.actionFill },
   groupOptionText: { ...typography.body, flex: 1 },
   modalBtn: { flex: 1 },
   savingOverlay: {
@@ -965,7 +964,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#000000',
+    backgroundColor: theme.bg,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
@@ -976,8 +975,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   savingText: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 14,
     fontFamily: 'Montserrat_700Bold',
   },
-});
+}));

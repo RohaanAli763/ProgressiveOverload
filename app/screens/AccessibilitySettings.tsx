@@ -2,7 +2,7 @@ import React from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useA11y } from '../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../accessibility/A11yContext';
 import { WEIGHT_STEPS, type A11yPrefs } from '../lib/a11yPrefs';
 import { formatValue } from '../lib/wheel';
 import { AppBackground, GlassCard, GlassIconButton } from '../components/ui/Glass';
@@ -14,7 +14,7 @@ const TOGGLES: { key: BoolKey; icon: React.ComponentProps<typeof MaterialIcons>[
     key: 'highContrast',
     icon: 'contrast',
     title: 'High contrast',
-    detail: 'Black background, brighter text and solid panels instead of see-through glass. Helps in bright gyms and with low vision.',
+    detail: 'Uses a black background, brighter text and outlined controls in any theme.',
   },
   {
     key: 'leftHanded',
@@ -44,12 +44,14 @@ const TOGGLES: { key: BoolKey; icon: React.ComponentProps<typeof MaterialIcons>[
     key: 'reduceMotion',
     icon: 'motion-photos-off',
     title: 'Reduce motion',
-    detail: 'Turns off sliding sheets and chart animations.',
+    detail: 'Reduces screen transitions, chart animations and movement.',
   },
 ];
 
 // Every accessibility preference in one place, opened from the Account tab.
 export default function AccessibilitySettings({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs, setPref } = useA11y();
   const insets = useSafeAreaInsets();
 
@@ -93,7 +95,7 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 style={({ pressed }) => [styles.row, i > 0 && styles.rowBorder, pressed && styles.rowPressed]}
               >
                 <View style={styles.rowIcon}>
-                  <MaterialIcons name={t.icon} size={20} color="#409cff" />
+                  <MaterialIcons name={t.icon} size={20} color={theme.accent} />
                 </View>
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>{t.title}</Text>
@@ -103,8 +105,8 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
                 <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
                   <Switch
                     value={prefs[t.key]}
-                    trackColor={{ false: '#38383a', true: '#228639' }}
-                    thumbColor={prefs[t.key] ? '#ffffff' : '#98989f'}
+                    trackColor={{ false: theme.border, true: theme.action }}
+                    thumbColor={prefs[t.key] ? '#FFFFFF' : theme.muted}
                   />
                 </View>
               </Pressable>
@@ -143,7 +145,7 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
               accessibilityRole="button"
               style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}
             >
-              <MaterialIcons name="text-fields" size={20} color="#409cff" />
+              <MaterialIcons name="text-fields" size={20} color={theme.accent} />
               <Text style={styles.linkText}>Open phone display settings</Text>
             </Pressable>
           </GlassCard>
@@ -153,24 +155,24 @@ export default function AccessibilitySettings({ visible, onClose }: { visible: b
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000000' },
+const useStyles = themed(theme => StyleSheet.create({
+  root: { flex: 1, backgroundColor: theme.bg },
   header: {
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 4,
   },
   content: { padding: 16, gap: 12 },
-  eyebrow: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, textTransform: 'uppercase' },
-  title: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8, marginBottom: 4 },
-  sectionTitle: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 10, marginLeft: 4 },
+  eyebrow: { color: theme.muted, fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, textTransform: 'uppercase' },
+  title: { color: theme.text, fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8, marginBottom: 4 },
+  sectionTitle: { color: theme.muted, fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 10, marginLeft: 4 },
   card: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     gap: 10,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: '#2c2c2d' },
+  rowBorder: { borderTopWidth: 1, borderTopColor: theme.raised },
   rowPressed: { opacity: 0.75 },
   rowIcon: {
     width: 38,
@@ -178,18 +180,18 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
   rowText: { flex: 1, gap: 4 },
-  rowTitle: { color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  rowDetail: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  rowTitle: { color: theme.text, fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  rowDetail: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   segment: {
     flexDirection: 'row',
     gap: 4,
     padding: 4,
     marginBottom: 6,
     borderRadius: 999,
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
   },
@@ -202,9 +204,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segBtnActive: { backgroundColor: '#192f47', borderColor: 'transparent'},
-  segText: { color: '#98989f', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  segTextActive: { color: '#409cff' },
+  segBtnActive: { backgroundColor: theme.tint, borderColor: 'transparent'},
+  segText: { color: theme.muted, fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  segTextActive: { color: theme.accent },
   linkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -215,8 +217,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#1a2635',
+    backgroundColor: theme.tint,
   },
-  linkText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  linkText: { color: theme.accent, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   pressed: { opacity: 0.75 },
-});
+}));

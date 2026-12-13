@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../accessibility/A11yContext';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -6,7 +7,7 @@ import { shortDate } from '../lib/progress';
 import { historyRows, progressGroups, type HistoryIndex, type HistorySort } from '../lib/history';
 import HistoryGroup from './HistoryGroup';
 import { GlassCard } from './ui/Glass';
-import { colors, fonts, glass, radii } from '../theme/glass';
+import { fonts, radii } from '../theme/glass';
 
 const SORTS: { key: HistorySort; label: string }[] = [
   { key: 'best', label: 'Heaviest' },
@@ -17,6 +18,8 @@ const SORTS: { key: HistorySort; label: string }[] = [
 const SEARCH_FROM = 6;
 
 export default function ProgressOverview({ index }: { index: HistoryIndex }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const logs = index.sets;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -35,12 +38,12 @@ export default function ProgressOverview({ index }: { index: HistoryIndex }) {
 
       {rows.length >= SEARCH_FROM && (
         <View style={styles.search}>
-          <MaterialIcons name="search" size={20} color={colors.muted} />
+          <MaterialIcons name="search" size={20} color={theme.muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search exercises"
-            placeholderTextColor="#8e8e93"
+            placeholderTextColor={theme.placeholder}
             style={styles.searchInput}
             accessibilityLabel="Search exercises"
             returnKeyType="search"
@@ -48,7 +51,7 @@ export default function ProgressOverview({ index }: { index: HistoryIndex }) {
           />
           {query.length > 0 && (
             <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
-              <MaterialIcons name="close" size={18} color={colors.muted} />
+              <MaterialIcons name="close" size={18} color={theme.muted} />
             </Pressable>
           )}
         </View>
@@ -95,7 +98,7 @@ export default function ProgressOverview({ index }: { index: HistoryIndex }) {
                     </Text>
                     {r.sessions > 0 && <Text style={styles.rowTrend}>Last logged {shortDate(r.lastDate)}</Text>}
                   </View>
-                  <MaterialIcons name="chevron-right" size={20} color={colors.muted} />
+                  <MaterialIcons name="chevron-right" size={20} color={theme.muted} />
                 </Pressable>
               );
             })}
@@ -108,7 +111,7 @@ export default function ProgressOverview({ index }: { index: HistoryIndex }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   page: { gap: 12 },
   search: {
     flexDirection: 'row',
@@ -117,40 +120,40 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: radii.pill,
-    backgroundColor: '#1c1c1e',
+    backgroundColor: theme.surface,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  searchInput: { flex: 1, color: colors.textStrong, fontSize: 15, fontFamily: 'Inter_400Regular', paddingVertical: 10 },
+  searchInput: { flex: 1, color: theme.text, fontSize: 15, fontFamily: 'Inter_400Regular', paddingVertical: 10 },
   sortRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sortChip: {
     minHeight: 40,
     paddingHorizontal: 14,
     justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: '#1c1c1e',
+    backgroundColor: theme.surface,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  sortChipOn: { backgroundColor: glass.accentFill, borderColor: 'transparent'},
-  sortText: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
-  sortTextOn: { color: colors.accent, fontFamily: fonts.extraBold },
+  sortChipOn: { backgroundColor: theme.tint, borderColor: 'transparent'},
+  sortText: { color: theme.text, fontSize: 13, fontFamily: fonts.bold },
+  sortTextOn: { color: theme.accent, fontFamily: fonts.extraBold },
   card: { paddingHorizontal: 16, paddingVertical: 4 },
-  noMatch: { color: colors.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', paddingVertical: 16, textAlign: 'center' },
-  up: { color: colors.actionBright },
-  down: { color: colors.danger },
+  noMatch: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', paddingVertical: 16, textAlign: 'center' },
+  up: { color: theme.actionBright },
+  down: { color: theme.danger },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     minHeight: 56,
     paddingVertical: 6,
-    backgroundColor: glass.fillPressed,
+    backgroundColor: theme.raised,
     paddingHorizontal: 10,
     borderRadius: radii.sm,
   },
   rowMain: { flex: 1, gap: 4 },
-  rowName: { lineHeight: 22, color: '#ffffff', fontSize: 15, fontFamily: 'Montserrat_700Bold' },
-  rowTrend: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  rowName: { lineHeight: 22, color: theme.text, fontSize: 15, fontFamily: 'Montserrat_700Bold' },
+  rowTrend: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   pressed: { opacity: 0.75 },
-});
+}));

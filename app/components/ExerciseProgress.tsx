@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { MaterialIcons } from '@expo/vector-icons';
 import { LineChart } from 'react-native-gifted-charts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useA11y } from '../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../accessibility/A11yContext';
 import { dailySeries, e1rm, shortDate, trendSummary, type SetLog } from '../lib/progress';
 import { formatValue } from '../lib/wheel';
 import { AppBackground, GlassCard, GlassIconButton } from './ui/Glass';
@@ -21,6 +21,8 @@ export default function ExerciseProgress({
   logs: SetLog[]; // this exercise only
   onClose: () => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   const insets = useSafeAreaInsets();
   const [metric, setMetric] = useState<Metric>('weight');
@@ -58,13 +60,13 @@ export default function ExerciseProgress({
   }));
 
   return (
-    <Modal visible={name !== null} animationType="slide" onRequestClose={close} statusBarTranslucent>
+    <Modal visible={name !== null} animationType={prefs.reduceMotion ? "none" : "slide"} onRequestClose={close} statusBarTranslucent>
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <AppBackground variant="calm" />
         <View style={styles.header}>
           <GlassIconButton icon="arrow-back" tone="accent" onPress={close} accessibilityLabel="Back to history" />
           <View style={styles.headerBadge}>
-            <MaterialIcons name="show-chart" size={16} color="#409cff" />
+            <MaterialIcons name="show-chart" size={16} color={theme.accent} />
             <Text style={styles.headerBadgeText}>Progress</Text>
           </View>
         </View>
@@ -131,18 +133,18 @@ export default function ExerciseProgress({
                     yAxisOffset={yAxisOffset}
                     noOfSections={4}
                     yAxisLabelWidth={Y_LABEL_W}
-                    color="#409cff"
+                    color={theme.accent}
                     thickness={3}
-                    dataPointsColor="#409cff"
+                    dataPointsColor={theme.accent}
                     dataPointsRadius={Math.min(4, spacing / 3)}
                     areaChart
-                    startFillColor="#409cff"
-                    endFillColor="#409cff"
+                    startFillColor={theme.accent}
+                    endFillColor={theme.accent}
                     startOpacity={0.25}
                     endOpacity={0.02}
-                    rulesColor="rgba(255, 255, 255, 0.06)"
+                    rulesColor={theme.border}
                     yAxisColor="rgba(255, 255, 255, 0)"
-                    xAxisColor="rgba(255, 255, 255, 0.12)"
+                    xAxisColor={theme.border}
                     yAxisTextStyle={styles.axisText}
                     xAxisLabelTextStyle={styles.axisText}
                     isAnimated={!prefs.reduceMotion}
@@ -176,6 +178,7 @@ export default function ExerciseProgress({
 }
 
 function Stat({ label, value, spoken }: { label: string; value: string; spoken: string }) {
+  const styles = useStyles();
   return (
     <GlassCard radius={20} style={styles.stat} accessible accessibilityLabel={spoken}>
       <Text style={styles.statValue} maxFontSizeMultiplier={1.4}>
@@ -186,8 +189,8 @@ function Stat({ label, value, spoken }: { label: string; value: string; spoken: 
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000000' },
+const useStyles = themed(theme => StyleSheet.create({
+  root: { flex: 1, backgroundColor: theme.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -203,14 +206,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#1a2939',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  headerBadgeText: { color: '#409cff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  headerBadgeText: { color: theme.accent, fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   content: { padding: 16, gap: 14, paddingBottom: 48 },
-  title: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8 },
-  trend: { color: '#409cff', fontSize: 15, fontFamily: 'Montserrat_700Bold', lineHeight: 21 },
+  title: { color: theme.text, fontSize: 32, lineHeight: 38, fontFamily: 'Montserrat_900Black', letterSpacing: -0.8 },
+  trend: { color: theme.accent, fontSize: 15, fontFamily: 'Montserrat_700Bold', lineHeight: 21 },
   statsRow: { flexDirection: 'row', gap: 10 },
   stat: {
     flex: 1,
@@ -218,8 +221,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
   },
-  statValue: { color: '#ffffff', fontSize: 17, fontFamily: 'Montserrat_900Black' },
-  statLabel: { color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
+  statValue: { color: theme.text, fontSize: 17, fontFamily: 'Montserrat_900Black' },
+  statLabel: { color: theme.muted, fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
   card: {
     padding: 14,
     gap: 10,
@@ -232,26 +235,26 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#252527',
+    backgroundColor: theme.raised,
     justifyContent: 'center',
   },
-  chipActive: { backgroundColor: '#192c40', borderColor: 'transparent'},
-  chipText: { color: '#98989f', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
-  chipTextActive: { color: '#409cff' },
-  axisText: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  chipActive: { backgroundColor: theme.tint, borderColor: 'transparent'},
+  chipText: { color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  chipTextActive: { color: theme.accent },
+  axisText: { color: theme.muted, fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
   dateLabel: { width: 52, alignSelf: 'center', textAlign: 'center' },
   emptyChart: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     paddingVertical: 32,
   },
-  sectionTitle: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 6, marginLeft: 4 },
+  sectionTitle: { color: theme.muted, fontSize: 11, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.6, marginTop: 6, marginLeft: 4 },
   sessionRow: { flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 8 },
-  sessionDate: { width: 64, color: '#98989f', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  sessionSet: { flex: 1, color: '#e5e5ea', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
-  sessionE1rm: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  sessionDate: { width: 64, color: theme.muted, fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  sessionSet: { flex: 1, color: theme.text, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  sessionE1rm: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   pressed: { opacity: 0.75 },
-});
+}));

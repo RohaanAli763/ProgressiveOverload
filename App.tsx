@@ -15,7 +15,7 @@ import Main from './app/Main';
 import Auth from './app/screens/Auth';
 import Status from './app/screens/Status';
 import SplashIntro from './app/components/SplashIntro';
-import { A11yProvider, useA11y } from './app/accessibility/A11yContext';
+import { A11yProvider, useA11y, themed } from './app/accessibility/A11yContext';
 import { supabase } from './app/lib/supabase';
 
 // Keep the native splash (logo on the app's dark background) up until fonts and the stored
@@ -23,6 +23,7 @@ import { supabase } from './app/lib/supabase';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Root() {
+  const styles = useStyles();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [showIntro, setShowIntro] = useState(true);
@@ -35,7 +36,7 @@ function Root() {
     Inter_500Medium,
     Inter_600SemiBold,
   });
-  const { prefs } = useA11y();
+  const { prefs, colors: theme } = useA11y();
   const preview = __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).has('status-preview');
 
@@ -72,6 +73,7 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+      <StatusBar barStyle={theme.light ? "dark-content" : "light-content"} backgroundColor={theme.bg} translucent={false} />
       {ready ? preview ? <View style={styles.preview}><Status sample /></View>
         : session ? <Main session={session} /> : <Auth /> : <View style={styles.safeArea} />}
       {showIntro && ready && !preview && <SplashIntro reduceMotion={prefs.reduceMotion} onDone={() => setShowIntro(false)} />}
@@ -83,17 +85,16 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <A11yProvider>
-        <StatusBar barStyle="light-content" backgroundColor="#000000" translucent={false} />
         <Root />
       </A11yProvider>
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   preview: { flex: 1, padding: 16 },
   safeArea: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: theme.bg,
   },
-});
+}));

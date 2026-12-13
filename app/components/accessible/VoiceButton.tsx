@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../../accessibility/A11yContext';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -17,6 +18,8 @@ export default function VoiceButton({
   onCommand: (cmd: VoiceCommand) => string;
   highContrast: boolean;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const [listening, setListening] = useState(false);
   const [live, setLive] = useState('');
   const [message, setMessage] = useState('Tap the mic and say "80 by 8"');
@@ -73,7 +76,7 @@ export default function VoiceButton({
           pressed && styles.pressed,
         ]}
       >
-        <MaterialIcons name={listening ? 'stop' : 'mic'} size={24} color={listening ? '#ffffff' : '#409cff'} />
+        <MaterialIcons name={listening ? 'stop' : 'mic'} size={24} color={listening ? '#FFFFFF' : theme.accent} />
         <Text style={[styles.btnText, listening && styles.btnTextListening]} numberOfLines={1}>
           {listening ? 'LISTENING… TAP TO STOP' : 'SAY IT'}
         </Text>
@@ -89,24 +92,24 @@ export default function VoiceButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   wrap: { gap: 6 },
   btn: {
     minHeight: MIN_TOUCH_TARGET + 4,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#1a2635',
+    backgroundColor: theme.tint,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  btnHC: { backgroundColor: '#000000', borderColor: 'transparent'},
+  btnHC: { backgroundColor: theme.bg, borderColor: 'transparent'},
   btnListening: { backgroundColor: '#d70015', borderColor: 'transparent'},
-  btnText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
-  btnTextListening: { color: '#ffffff' },
-  message: { color: '#98989f', fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 19 },
+  btnText: { color: theme.accent, fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
+  btnTextListening: { color: '#FFFFFF' },
+  message: { color: theme.muted, fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 19 },
   messageHC: { color: '#d0d7de' },
   pressed: { opacity: 0.75 },
-});
+}));
