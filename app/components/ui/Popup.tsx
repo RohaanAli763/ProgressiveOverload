@@ -12,9 +12,11 @@ import {
   View,
 } from 'react-native';
 import { useA11y } from '../../accessibility/A11yContext';
-import { colors, glass, radii } from '../../theme/glass';
+import { glass, radii } from '../../theme/glass';
+import type { Palette } from '../../theme/tokens';
 
-const CONFETTI_COLORS = [colors.accent, colors.actionBright, colors.warn, colors.gold, colors.danger, colors.textStrong];
+const GOLD = '#ffd60a';
+const confettiColors = (p: Palette) => [p.accent, p.actionBright, p.warn, GOLD, p.danger, p.text];
 
 // Each piece follows a simple throw through air: it shoots out, drag slows it, then it drifts down at
 // a steady speed, swaying and tumbling. The path is sampled so the native driver can play it.
@@ -24,7 +26,7 @@ const STEPS = 45;
 const TIMES = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
 
 // Distances are fractions of the screen, speeds are fractions per second.
-const makePieces = () =>
+const makePieces = (colors: string[]) =>
   Array.from({ length: 16 }, (_, i) => {
     const speedX = (Math.random() - 0.5) * DRAG * 0.95;
     const speedUp = 0.5 + Math.random() * 0.75;
@@ -45,7 +47,7 @@ const makePieces = () =>
       };
     });
     return {
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      color: colors[i % colors.length],
       size: 3.5 + Math.random() * 2.5,
       tilt: (Math.random() - 0.5) * 360,
       path,
@@ -54,7 +56,8 @@ const makePieces = () =>
 
 function Confetti() {
   const { width, height } = useWindowDimensions();
-  const [pieces] = useState(makePieces);
+  const { colors: palette } = useA11y();
+  const [pieces] = useState(() => makePieces(confettiColors(palette)));
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -106,7 +109,7 @@ export default function Popup({
   confetti?: boolean;
   children: React.ReactNode;
 }) {
-  const { prefs } = useA11y();
+  const { prefs, colors: palette } = useA11y();
   const hc = prefs.highContrast;
   const still = prefs.reduceMotion;
   const [open] = useState(() => new Animated.Value(still ? 1 : 0));
@@ -130,6 +133,7 @@ export default function Popup({
         <Animated.View
           style={[
             styles.card,
+            { backgroundColor: palette.surface },
             hc && styles.cardHc,
             { opacity: open, transform: [{ scale: open.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
           ]}
@@ -150,7 +154,7 @@ export default function Popup({
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'center', paddingHorizontal: 18 },
-  card: { maxHeight: '86%', borderRadius: radii.xl, backgroundColor: '#050403', overflow: 'hidden' },
+  card: { maxHeight: '86%', borderRadius: radii.xl, overflow: 'hidden' },
   cardHc: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#d0d7de' },
   content: { padding: 18, gap: 14 },
   confetti: { pointerEvents: 'none' },

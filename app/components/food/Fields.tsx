@@ -3,7 +3,7 @@ import React from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useA11y } from '../../accessibility/A11yContext';
-import { colors, fonts, glass, radii } from '../../theme/glass';
+import { fonts, radii } from '../../theme/glass';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 
 export const toNumber = (text: string) => (text.trim() === '' ? NaN : Number(text.trim().replace(',', '.')));
@@ -16,7 +16,7 @@ export function Field({ label, ...input }: { label: string } & TextInputProps) {
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={palette.placeholder}
-        style={[styles.input, { color: palette.text }, prefs.highContrast && styles.hc]}
+        style={[styles.input, { color: palette.text, backgroundColor: palette.raised }, prefs.highContrast && styles.hc]}
         {...input}
       />
     </View>
@@ -29,9 +29,9 @@ export function SplitField({ label, parts }: { label: string; parts: ({ unit: st
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: palette.muted }]}>{label}</Text>
-      <View style={[styles.box, prefs.highContrast && styles.hc]}>
+      <View style={[styles.box, { backgroundColor: palette.raised }, prefs.highContrast && styles.hc]}>
         {parts.map(({ unit, ...input }, i) => (
-          <View key={unit} style={[styles.part, i > 0 && styles.divider]}>
+          <View key={unit} style={[styles.part, i > 0 && [styles.divider, { borderLeftColor: palette.muted }]]}>
             <TextInput
               accessibilityLabel={`${label} in ${unit}`}
               placeholderTextColor={palette.placeholder}
@@ -68,7 +68,7 @@ export function Choices<T extends string>({
     <View style={styles.field}>
       <Text style={[styles.label, { color: palette.muted }]}>{label}</Text>
       <View
-        style={split ? [styles.box, hc && styles.hc] : column ? styles.column : styles.row}
+        style={split ? [styles.box, { backgroundColor: palette.raised }, hc && styles.hc] : column ? styles.column : styles.row}
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
       >
@@ -82,12 +82,12 @@ export function Choices<T extends string>({
               accessibilityState={{ checked: on }}
               style={({ pressed }) => [
                 styles.chip,
+                { backgroundColor: on ? palette.tint : palette.surface },
                 column && styles.chipWide,
-                on && styles.chipOn,
                 hc && styles.chipHc,
-                hc && on && { borderColor: palette.accent },
+                hc && { borderColor: on ? palette.accent : palette.text },
                 split && styles.segment,
-                split && i > 0 && styles.divider,
+                split && i > 0 && [styles.divider, { borderLeftColor: palette.muted }],
                 pressed && styles.pressed,
               ]}
             >
@@ -111,7 +111,6 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.md,
     paddingHorizontal: 14,
-    backgroundColor: glass.fillSubtle, // visible on black and inside cards
     fontSize: 16,
     fontFamily: fonts.bodyMedium,
     textAlign: 'center',
@@ -121,7 +120,6 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.md,
     overflow: 'hidden',
-    backgroundColor: glass.fillSubtle,
   },
   part: { flex: 1, justifyContent: 'center' },
   // Padded the same on both sides so the number stays centred beside its unit.
@@ -140,7 +138,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontFamily: fonts.bodyMedium,
   },
-  divider: { borderLeftWidth: 1, borderLeftColor: colors.muted },
+  divider: { borderLeftWidth: 1 },
   segment: { flex: 1, paddingHorizontal: 4, borderRadius: 0, borderWidth: 0 },
   hc: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#d0d7de' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -153,13 +151,11 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 16,
     borderRadius: radii.pill,
-    backgroundColor: glass.fill,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   chipWide: { justifyContent: 'flex-start', borderRadius: radii.md, paddingVertical: 8 },
-  chipOn: { backgroundColor: glass.accentFill },
-  chipHc: { backgroundColor: '#000000', borderColor: colors.text },
+  chipHc: { backgroundColor: '#000000' },
   chipCopy: { flex: 1, gap: 2 },
   chipText: { fontSize: 13, lineHeight: 19, fontFamily: fonts.bold },
   chipHint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.body },

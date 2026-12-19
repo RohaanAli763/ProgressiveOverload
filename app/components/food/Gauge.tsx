@@ -2,7 +2,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { glass } from '../../theme/glass';
+import { useTheme } from '../../accessibility/A11yContext';
 
 const SHOWN = 0.75; // share of the circle drawn; the rest is the gap
 
@@ -23,6 +23,7 @@ export default function Gauge({
   label: string; // read out by screen readers
   children: React.ReactNode; // shown in the middle
 }) {
+  const theme = useTheme();
   const center = size / 2;
   const r = (size - stroke) / 2;
   const around = 2 * Math.PI * r;
@@ -44,7 +45,7 @@ export default function Gauge({
   return (
     <View style={{ width: size, height: size }} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
       <Svg width={size} height={size}>
-        {ring(around * SHOWN, glass.fillSubtle)}
+        {ring(around * SHOWN, theme.raised)}
         {share > 0 && ring(around * SHOWN * share, color)}
       </Svg>
       <View style={styles.middle}>{children}</View>
