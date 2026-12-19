@@ -4,21 +4,22 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { useA11y } from '../../accessibility/A11yContext';
-import { colors, radii } from '../../theme/glass';
+import { radii } from '../../theme/glass';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 const LIGHTS = [0, 0.5]; // where each starts, as a share of the way round
 const WIDTH = 2.5;
 // Stacked from the faint tail to the bright head; length is a share of the way round.
-const TRAIL = [
-  { length: 0.3, color: colors.accent, opacity: 0.25 },
-  { length: 0.18, color: colors.accent, opacity: 0.7 },
-  { length: 0.05, color: colors.textStrong, opacity: 1 },
+const trail = (accent: string, head: string) => [
+  { length: 0.3, color: accent, opacity: 0.25 },
+  { length: 0.18, color: accent, opacity: 0.7 },
+  { length: 0.05, color: head, opacity: 1 },
 ];
 
 export default function LightRing({ radius = radii.lg }: { radius?: number }) {
-  const { prefs } = useA11y();
+  const { prefs, colors: palette } = useA11y();
+  const TRAIL = trail(palette.accent, palette.text);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [progress] = useState(() => new Animated.Value(0));
   const [done, setDone] = useState(false);

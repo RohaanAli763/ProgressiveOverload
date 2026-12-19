@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useA11y } from '../accessibility/A11yContext';
+import type { Palette } from '../theme/tokens';
 import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
 import { WeightFields } from '../components/food/BodyFields';
 import { Choices, Field, toNumber } from '../components/food/Fields';
@@ -39,18 +40,18 @@ import {
   saveNutritionProfile,
   type NutritionData,
 } from '../services/offlineSync';
-import { colors, fonts, glass, radii, TAB_BAR_GAP, TAB_BAR_HEIGHT, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
+import { fonts, radii, TAB_BAR_GAP, TAB_BAR_HEIGHT, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
 // With nothing on the phone yet, how long to wait for the server before showing the start screen.
 const FIRST_LOAD_WAIT_MS = 6000;
 const EMPTY: NutritionData = { entries: [], profile: null };
 const PAST_DAYS_SHOWN = 14;
-const TONE_COLORS: Record<Tone, string> = {
-  under: colors.accent,
-  good: colors.actionBright,
-  warn: colors.warn,
-  over: colors.danger,
-};
+const toneColors = (p: Palette): Record<Tone, string> => ({
+  under: p.accent,
+  good: p.actionBright,
+  warn: p.warn,
+  over: p.danger,
+});
 
 type FoodView =
   | { name: 'day' }
@@ -59,6 +60,7 @@ type FoodView =
   | { name: 'weight' };
 
 export default function Food({ onFormOpenChange }: { onFormOpenChange: (open: boolean) => void }) {
+  const { colors: palette } = useA11y();
   const [data, setData] = useState<NutritionData | null>(null);
   const [view, setView] = useState<FoodView>({ name: 'day' });
   const [picked, setPicked] = useState<string | null>(null); // null = today, also after midnight
@@ -100,7 +102,7 @@ export default function Food({ onFormOpenChange }: { onFormOpenChange: (open: bo
     };
   }, [formOpen, onFormOpenChange]);
 
-  if (!data) return <ActivityIndicator style={styles.loading} color={colors.accent} accessibilityLabel="Loading" />;
+  if (!data) return <ActivityIndicator style={styles.loading} color={palette.accent} accessibilityLabel="Loading" />;
   const { entries, profile } = data;
 
   const change = (next: NutritionData) => {
@@ -240,6 +242,7 @@ function Intake({
   onPick: (date: string | null) => void;
 }) {
   const { colors: palette } = useA11y();
+  const tone = toneColors(palette);
   const isToday = date === today;
   const eaten = totals(entries.filter((e) => e.eatenOn === date));
   const calories = calorieStatus(profile.goal, eaten.calories, profile.calorieGoal, maintenanceCalories(profile), isToday);
@@ -257,7 +260,7 @@ function Intake({
             stroke={16}
             value={eaten.calories}
             max={profile.calorieGoal}
-            color={TONE_COLORS[calories.tone]}
+            color={tone[calories.tone]}
             label={`${dayLabel(date, today)}: ${eaten.calories} of ${profile.calorieGoal} calories`}
           >
             <Text style={[styles.detail, { color: palette.muted }]} maxFontSizeMultiplier={1.2}>
@@ -280,7 +283,7 @@ function Intake({
                   onPress={() => onPick(d === today ? null : d)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: d === date }}
-                  style={({ pressed }) => [styles.day, d === date && styles.dayOn, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.day, { backgroundColor: d === date ? palette.tint : palette.raised }, pressed && styles.pressed]}
                 >
                   <Text style={[styles.dayName, { color: d === date ? palette.accent : palette.muted }]}>
                     {dayLabel(d, today)}
@@ -292,7 +295,7 @@ function Intake({
             })}
           </ScrollView>
         </View>
-        <Text style={[styles.message, { color: TONE_COLORS[calories.tone] }]} accessibilityLiveRegion="polite">
+        <Text style={[styles.message, { color: tone[calories.tone] }]} accessibilityLiveRegion="polite">
           {calories.message}
         </Text>
       </GlassCard>
@@ -304,7 +307,7 @@ function Intake({
             stroke={12}
             value={eaten.protein}
             max={profile.proteinGoal}
-            color={TONE_COLORS[protein.tone]}
+            color={tone[protein.tone]}
             label={`${eaten.protein} of ${profile.proteinGoal} grams of protein`}
           >
             <Text style={[styles.mid, { color: palette.text }]} maxFontSizeMultiplier={1.2}>
@@ -318,7 +321,7 @@ function Intake({
             <Text style={[styles.mealTitle, { color: palette.text }]} accessibilityRole="header">
               Protein
             </Text>
-            <Text style={[styles.message, styles.left, { color: TONE_COLORS[protein.tone] }]}>{protein.message}</Text>
+            <Text style={[styles.message, styles.left, { color: tone[protein.tone] }]}>{protein.message}</Text>
           </View>
         </View>
       </GlassCard>
@@ -354,7 +357,7 @@ function MealCard({
         <GlassIconButton icon="add" tone="accent" size={40} accessibilityLabel={`Add food to ${label}`} onPress={onAdd} />
       </View>
       {entries.map((e) => (
-        <View key={e.id} style={styles.foodRow}>
+        <View key={e.id} style={[styles.foodRow, { backgroundColor: palette.raised }]}>
           <Pressable
             onPress={() => onEdit(e)}
             accessibilityRole="button"
@@ -402,7 +405,7 @@ function WeekChart({ days, goal }: { days: { date: string; calories: number }[];
                   styles.dayBar,
                   {
                     height: `${(d.calories / max) * 100}%`,
-                    backgroundColor: d.calories > goal ? colors.warn : colors.actionBright,
+                    backgroundColor: d.calories > goal ? palette.warn : palette.actionBright,
                   },
                 ]}
               />
@@ -579,8 +582,7 @@ const styles = StyleSheet.create({
   intakeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   days: { flex: 1, maxHeight: 184 },
   daysContent: { gap: 6 },
-  day: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: radii.sm, backgroundColor: glass.fillSubtle },
-  dayOn: { backgroundColor: glass.accentFill },
+  day: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: radii.sm },
   dayName: { fontSize: 12, lineHeight: 17, fontFamily: fonts.bodyMedium },
   dayTotal: { fontSize: 14, lineHeight: 20, fontFamily: fonts.bold },
   message: { fontSize: 14, lineHeight: 21, fontFamily: fonts.bodySemiBold, textAlign: 'center' },
@@ -599,7 +601,6 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 4,
     borderRadius: radii.md,
-    backgroundColor: glass.fillSubtle,
   },
   foodCopy: { paddingVertical: 10, gap: 4 },
   foodName: { fontSize: 15, lineHeight: 22, fontFamily: fonts.bodySemiBold },
