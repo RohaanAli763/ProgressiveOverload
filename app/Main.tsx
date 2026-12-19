@@ -329,10 +329,15 @@ export default function Main({ session }: MainProps) {
             </View>
 
             <View style={styles.hero}>
-              <Text style={[styles.eyebrow, hc && hcStyles.eyebrow]}>{eyebrow}</Text>
-              <Text style={[styles.title, hc && hcStyles.title]} accessibilityRole="header">
-                {tabTitle}
-              </Text>
+              {/* The food page has no heading: its ring is the first thing on it. */}
+              {activeTab !== 'food' && (
+                <>
+                  <Text style={[styles.eyebrow, hc && hcStyles.eyebrow]}>{eyebrow}</Text>
+                  <Text style={[styles.title, hc && hcStyles.title]} accessibilityRole="header">
+                    {tabTitle}
+                  </Text>
+                </>
+              )}
               <SyncPill onPress={() => setShowSyncSheet(true)} />
             </View>
 
