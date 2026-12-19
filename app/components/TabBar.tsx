@@ -8,7 +8,7 @@ import { fonts, radii, TAB_BAR_HEIGHT } from '../theme/glass';
 
 const tabs = [
   { key: 'home', label: 'Workouts', icon: 'fitness-center' },
-  { key: 'status', label: 'Status', icon: 'accessibility-new' },
+  { key: 'food', label: 'Food', icon: 'restaurant' },
   { key: 'history', label: 'History', icon: 'insights' },
 ] as const;
 

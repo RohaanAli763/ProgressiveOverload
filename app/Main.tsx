@@ -20,6 +20,7 @@ import {
   deleteDay,
   initOfflineSync,
   loadCachedWorkoutDays,
+  refreshNutrition,
   refreshWorkoutDays,
   saveDay,
   subscribeSynced,
@@ -37,10 +38,10 @@ import Home from './screens/Home';
 import AddWorkout from './screens/AddWorkout';
 import WorkoutDetail from './screens/WorkoutDetail';
 import History from './screens/History';
-import Status from './screens/Status';
+import Food from './screens/Food';
 import Account from './screens/Account';
-import { Reveal } from './components/ui/Reveal';
-import TabBar, { TAB_ORDER } from './components/TabBar';
+import TabBar from './components/TabBar';
+import { historyStart } from './lib/nutrition';
 import SyncButton from './components/SyncButton';
 import SyncSheet from './components/SyncSheet';
 import { AppBackground, BlurTargetContext, GlassIconButton } from './components/ui/Glass';
@@ -49,7 +50,8 @@ import type { WorkoutDay } from './screens/Home';
 import { useSwipe } from './input/useSwipe';
 import { tabAfterSwipe } from './lib/swipe';
 
-type TabKey = (typeof TAB_ORDER)[number] | 'account';
+type TabKey = 'home' | 'food' | 'history' | 'account';
+const TAB_ORDER: readonly TabKey[] = ['home', 'food', 'history', 'account']; // same order as the tab bar
 type ScreenKey = 'workouts' | 'addWorkout';
 
 interface MainProps {
@@ -87,6 +89,7 @@ export default function Main({ session }: MainProps) {
     pendingDeleteRef.current = pendingDelete;
   }, [pendingDelete]);
   const [showSyncSheet, setShowSyncSheet] = useState(false);
+  const [foodFormOpen, setFoodFormOpen] = useState(false);
   const blurTarget = useRef<View | null>(null);
 
   const applyServerDays = useCallback((days: WorkoutDay[] | null) => {
@@ -99,6 +102,7 @@ export default function Main({ session }: MainProps) {
     let isMounted = true;
     (async () => {
       await initOfflineSync(userId);
+      void refreshNutrition(historyStart()); // so the Food tab opens with its data already here
       const cached = await loadCachedWorkoutDays();
       if (!isMounted) return;
       setWorkoutDays((current) => (current.length === 0 ? cached : current));
@@ -157,17 +161,18 @@ export default function Main({ session }: MainProps) {
   }, [selectedWorkoutDay, screenKey, activeTab]);
 
   const tabTitle = useMemo(() => {
-    if (activeTab === 'home') return 'Workouts';
+    if (activeTab === 'home') return 'Your Workouts';
+    if (activeTab === 'food') return 'Food';
     if (activeTab === 'history') return 'History';
     if (activeTab === 'status') return 'Status';
     return 'Account';
   }, [activeTab]);
 
-  // Keep horizontal gestures on Status available for rotating the model.
+  // Swipe sideways on the tab content to move between the tabs (off while a food form is open,
+  // so a swipe can't throw away what was typed).
   const tabSwipe = useSwipe({
-    enabled: activeTab === 'home' || activeTab === 'history',
-    onSwipeLeft: activeTab === 'home' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
-    onSwipeRight: activeTab === 'history' ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
+    onSwipeLeft: activeTab !== 'account' && !foodFormOpen ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'left')) : undefined,
+    onSwipeRight: activeTab !== 'home' && !foodFormOpen ? () => setActiveTab((t) => tabAfterSwipe(TAB_ORDER, t, 'right')) : undefined,
     reduceMotion: prefs.reduceMotion,
   });
 
@@ -293,8 +298,7 @@ export default function Main({ session }: MainProps) {
   }
 
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-  const eyebrow = activeTab === 'home' ? today : activeTab === 'history' ? 'Your progress'
-    : activeTab === 'status' ? 'Muscle map' : 'Profile & settings';
+  const eyebrow = { home: today, food: 'Calories & protein', history: 'Your progress', account: 'Profile & settings' }[activeTab];
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
@@ -327,10 +331,15 @@ export default function Main({ session }: MainProps) {
             </View>
 
             <View style={styles.hero}>
-              <Text style={[styles.eyebrow, hc && hcStyles.eyebrow]}>{eyebrow}</Text>
-              <Text style={[styles.title, hc && hcStyles.title]} accessibilityRole="header">
-                {tabTitle}
-              </Text>
+              {/* The food page has no heading: its ring is the first thing on it. */}
+              {activeTab !== 'food' && (
+                <>
+                  <Text style={[styles.eyebrow, hc && hcStyles.eyebrow]}>{eyebrow}</Text>
+                  <Text style={[styles.title, hc && hcStyles.title]} accessibilityRole="header">
+                    {tabTitle}
+                  </Text>
+                </>
+              )}
               <SyncPill onPress={() => setShowSyncSheet(true)} />
             </View>
 
@@ -338,23 +347,20 @@ export default function Main({ session }: MainProps) {
               style={[styles.content, { transform: [{ translateX: tabSwipe.offset }] }]}
               {...tabSwipe.panHandlers}
             >
-              <Reveal key={activeTab} fill>
-                {activeTab === 'home' ? (
-                  <Home
-                    workoutDays={workoutDays}
-                    onRemoveDay={handleRemoveDay}
-                    onOpenAdd={openAddScreen}
-                    onSelectDay={handleSelectDay}
-                    onStatus={() => setActiveTab('status')}
-                  />
-                ) : activeTab === 'history' ? (
-                  <History workoutDays={workoutDays} />
-                ) : activeTab === 'status' ? (
-                  <Status workoutDays={workoutDays} routinesReady={daysLoaded} />
-                ) : (
-                  <Account session={session} />
-                )}
-              </Reveal>
+              {activeTab === 'home' ? (
+                <Home
+                  workoutDays={workoutDays}
+                  onRemoveDay={handleRemoveDay}
+                  onOpenAdd={openAddScreen}
+                  onSelectDay={handleSelectDay}
+                />
+              ) : activeTab === 'food' ? (
+                <Food onFormOpenChange={setFoodFormOpen} />
+              ) : activeTab === 'history' ? (
+                <History />
+              ) : (
+                <Account session={session} />
+              )}
             </Animated.View>
           </View>
         </BlurTargetView>

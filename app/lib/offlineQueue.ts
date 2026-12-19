@@ -1,4 +1,5 @@
 import type { ExerciseSet, WorkoutDay } from '../screens/Home';
+import type { FoodEntry, NutritionProfile } from './nutrition';
 
 // Offline-first sync. Gyms often have bad signal (a situational constraint), so every change
 // (set saves/deletes and routine create/edit/delete) is applied on the phone first and queued;
@@ -24,7 +25,19 @@ export type QueuedSaveDay = Base & { kind: 'saveDay'; day: WorkoutDay };
 
 export type QueuedDeleteDay = Base & { kind: 'deleteDay'; dayId: string; name: string };
 
-export type QueuedWrite = QueuedUpsert | QueuedDelete | QueuedSaveDay | QueuedDeleteDay;
+// Calorie tracking. Food ids are UUIDs made on the phone, so there is nothing to remap.
+export type QueuedSaveFood = Base & { kind: 'saveFood'; food: FoodEntry };
+export type QueuedDeleteFood = Base & { kind: 'deleteFood'; foodId: string; name: string };
+export type QueuedSaveGoal = Base & { kind: 'saveGoal'; profile: NutritionProfile };
+
+export type QueuedWrite =
+  | QueuedUpsert
+  | QueuedDelete
+  | QueuedSaveDay
+  | QueuedDeleteDay
+  | QueuedSaveFood
+  | QueuedDeleteFood
+  | QueuedSaveGoal;
 
 export const MAX_ATTEMPTS = 3;
 
@@ -116,6 +129,54 @@ export function enqueueDeleteDay(
   );
   if (isLocalId(day.id) && unsentCreate && !inFlight) return kept;
   return [...kept, { id: entry.id, kind: 'deleteDay', dayId: day.id, name: day.name, createdAt: entry.createdAt }];
+}
+
+// Adds a food save; a later edit of the same food replaces the waiting one.
+export function enqueueSaveFood(
+  queue: QueuedWrite[],
+  entry: { id: string; food: FoodEntry; createdAt: string },
+  lockedId?: string
+): QueuedWrite[] {
+  const i = queue.findIndex((w) => w.kind === 'saveFood' && w.food.id === entry.food.id && w.id !== lockedId);
+  const deletedSince = i !== -1 && queue.slice(i).some((w) => w.kind === 'deleteFood' && w.foodId === entry.food.id);
+  if (i === -1 || deletedSince) return [...queue, { ...entry, kind: 'saveFood' }];
+  return queue.map((w, j) => (j === i ? { ...(w as QueuedSaveFood), food: entry.food, attempts: 0 } : w));
+}
+
+// Adds a food delete and drops its waiting saves. The delete is always sent (it is harmless if
+// the food never reached the server).
+export function enqueueDeleteFood(
+  queue: QueuedWrite[],
+  entry: { id: string; foodId: string; name: string; createdAt: string },
+  lockedId?: string
+): QueuedWrite[] {
+  const kept = queue.filter((w) => w.id === lockedId || !(w.kind === 'saveFood' && w.food.id === entry.foodId));
+  return [...kept, { ...entry, kind: 'deleteFood' }];
+}
+
+// Only the latest goal matters.
+export function enqueueSaveGoal(
+  queue: QueuedWrite[],
+  entry: { id: string; profile: NutritionProfile; createdAt: string },
+  lockedId?: string
+): QueuedWrite[] {
+  const kept = queue.filter((w) => w.id === lockedId || w.kind !== 'saveGoal');
+  return [...kept, { ...entry, kind: 'saveGoal' }];
+}
+
+// Food changes still waiting, layered on top of the server (or cached) list.
+export function applyPendingFood(entries: FoodEntry[], queue: QueuedWrite[]): FoodEntry[] {
+  let out = entries;
+  for (const w of queue) {
+    if (w.kind === 'deleteFood') out = out.filter((e) => e.id !== w.foodId);
+    else if (w.kind === 'saveFood') out = [w.food, ...out.filter((e) => e.id !== w.food.id)];
+  }
+  return out;
+}
+
+export function pendingProfile(queue: QueuedWrite[]): NutritionProfile | null {
+  const waiting = queue.filter((w): w is QueuedSaveGoal => w.kind === 'saveGoal');
+  return waiting.length > 0 ? waiting[waiting.length - 1].profile : null;
 }
 
 // Gives every phone-made id in a routine a real database UUID, once. Queued writes send those
@@ -364,6 +425,12 @@ export function describeQueue(queue: QueuedWrite[], days: WorkoutDay[]): string[
       lines.push(`${isLocalId(w.day.id) ? 'New routine' : 'Edited routine'}: ${w.day.name}`);
     } else if (w.kind === 'deleteDay') {
       lines.push(`Deleted routine: ${w.name}`);
+    } else if (w.kind === 'saveFood') {
+      lines.push(`Food: ${w.food.name}`);
+    } else if (w.kind === 'deleteFood') {
+      lines.push(`Deleted food: ${w.name}`);
+    } else if (w.kind === 'saveGoal') {
+      lines.push('Nutrition goal');
     } else if (w.kind === 'upsertSet') {
       const name = exName.get(w.exerciseId) ?? 'Exercise';
       setCounts.set(name, (setCounts.get(name) ?? 0) + 1);
@@ -387,6 +454,12 @@ function isValidEntry(w: any): w is QueuedWrite {
       return !!w.day && typeof w.day.id === 'string' && Array.isArray(w.day.muscleGroups);
     case 'deleteDay':
       return typeof w.dayId === 'string';
+    case 'saveFood':
+      return !!w.food && typeof w.food.id === 'string';
+    case 'deleteFood':
+      return typeof w.foodId === 'string';
+    case 'saveGoal':
+      return !!w.profile;
     default:
       return false;
   }
