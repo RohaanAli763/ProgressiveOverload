@@ -12,9 +12,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useA11y } from '../../accessibility/A11yContext';
-import { colors, fonts, glass, radii } from '../../theme/glass';
-import { MIN_TOUCH_TARGET } from '../../theme/tokens';
+import { useA11y, useTheme, themed } from '../../accessibility/A11yContext';
+import { fonts, glass, radii } from '../../theme/glass';
+import { MIN_TOUCH_TARGET, type Palette } from '../../theme/tokens';
 
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
@@ -28,11 +28,11 @@ export const BlurTargetContext = createContext<RefObject<RNView | null> | null>(
 // Plain solid background (palette bg, or black in high contrast).
 
 export function AppBackground(_props: { variant?: 'default' | 'calm' }) {
-  const { prefs } = useA11y();
+  const theme = useTheme();
   return (
     <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: prefs.highContrast ? '#000000' : colors.bg }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]}
     />
   );
 }
@@ -41,14 +41,14 @@ export function AppBackground(_props: { variant?: 'default' | 'calm' }) {
 
 type Tone = 'default' | 'strong' | 'accent' | 'action' | 'danger' | 'warn';
 
-const toneFill: Record<Tone, { backgroundColor: string; borderColor: string }> = {
-  default: { backgroundColor: glass.fill, borderColor: glass.border },
-  strong: { backgroundColor: glass.fillStrong, borderColor: glass.border },
-  accent: { backgroundColor: glass.accentFill, borderColor: glass.accentBorder },
-  action: { backgroundColor: glass.actionFill, borderColor: glass.actionBorder },
-  danger: { backgroundColor: glass.dangerFill, borderColor: glass.dangerBorder },
-  warn: { backgroundColor: glass.warnFill, borderColor: glass.warnBorder },
-};
+const getToneFill = (theme: Palette): Record<Tone, { backgroundColor: string; borderColor: string }> => ({
+  default: { backgroundColor: theme.surface, borderColor: theme.border },
+  strong: { backgroundColor: theme.surface, borderColor: theme.border },
+  accent: { backgroundColor: theme.tint, borderColor: glass.accentBorder },
+  action: { backgroundColor: theme.actionFill, borderColor: glass.actionBorder },
+  danger: { backgroundColor: theme.dangerFill, borderColor: glass.dangerBorder },
+  warn: { backgroundColor: theme.warnFill, borderColor: glass.warnBorder },
+});
 
 // Kept so existing callers compile; surfaces are flat now, so it draws nothing.
 export function Sheen(_props: { radius?: number }) {
@@ -69,6 +69,8 @@ export function GlassCard({
   radius?: number;
   blur?: boolean; // ignored: surfaces are solid now (kept so callers compile)
 } & Omit<React.ComponentProps<typeof View>, 'style'>) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   if (prefs.highContrast) {
     return (
@@ -78,7 +80,7 @@ export function GlassCard({
     );
   }
   return (
-    <View style={[styles.panel, { borderRadius: radius }, toneFill[tone], style]} {...rest}>
+    <View style={[styles.panel, { borderRadius: radius }, getToneFill(theme)[tone], style]} {...rest}>
       {children}
     </View>
   );
@@ -97,6 +99,8 @@ export function GlassPressable({
   tone?: Tone;
   radius?: number;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   return (
     <Pressable
@@ -104,10 +108,10 @@ export function GlassPressable({
       style={({ pressed }) => [
         styles.panel,
         { borderRadius: radius },
-        prefs.highContrast ? hc.panel : toneFill[tone],
+        prefs.highContrast ? hc.panel : getToneFill(theme)[tone],
         style,
-        pressed && styles.pressedPanel,
-        pressed && !prefs.highContrast && { backgroundColor: glass.fillPressed },
+        pressed && (prefs.reduceMotion ? styles.dim : styles.pressedPanel),
+        pressed && !prefs.highContrast && { backgroundColor: theme.raised },
       ]}
     >
       {children}
@@ -146,28 +150,30 @@ export function GlassButton({
   accessibilityHint?: string;
   iconRight?: boolean;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   const isHc = prefs.highContrast;
   const h = size === 'sm' ? 40 : size === 'lg' ? 56 : MIN_TOUCH_TARGET;
   const fg =
     variant === 'primary'
-      ? '#ffffff'
+      ? isHc ? '#fff' : theme.onAccent
       : variant === 'accent'
-        ? isHc ? '#79c0ff' : colors.accent
+        ? isHc ? '#79c0ff' : theme.accent
         : variant === 'danger'
-          ? '#ffffff'
-          : isHc ? '#ffffff' : colors.text;
+          ? '#fff'
+          : theme.text;
   const fontSize = size === 'sm' ? 12 : size === 'lg' ? 15 : 13;
   const iconSize = size === 'sm' ? 16 : 20;
 
   const variantStyle: ViewStyle =
     variant === 'primary'
-      ? isHc ? { backgroundColor: '#116329', borderColor: '#ffffff' } : styles.btnPrimary
+      ? isHc ? { backgroundColor: '#116329', borderColor: theme.text } : styles.btnPrimary
       : variant === 'accent'
-        ? isHc ? { backgroundColor: '#000000', borderColor: '#79c0ff' } : { backgroundColor: glass.accentFill, borderColor: glass.accentBorder }
+        ? isHc ? { backgroundColor: theme.bg, borderColor: '#79c0ff' } : { backgroundColor: theme.tint, borderColor: glass.accentBorder }
         : variant === 'danger'
-          ? isHc ? { backgroundColor: '#8e1519', borderColor: '#ffffff' } : { backgroundColor: '#d70015', borderColor: 'transparent' }
-          : isHc ? { backgroundColor: '#000000', borderColor: '#d0d7de' } : { backgroundColor: glass.fillSubtle, borderColor: glass.border };
+          ? isHc ? { backgroundColor: '#8e1519', borderColor: theme.text } : { backgroundColor: '#d70015', borderColor: 'transparent' }
+          : isHc ? { backgroundColor: theme.bg, borderColor: '#d0d7de' } : { backgroundColor: theme.raised, borderColor: theme.border };
 
   return (
     <Pressable
@@ -184,7 +190,7 @@ export function GlassButton({
         variantStyle,
         (disabled || loading) && styles.btnDisabled,
         style,
-        pressed && styles.pressedBtn,
+        pressed && (prefs.reduceMotion ? styles.dim : styles.pressedBtn),
       ]}
     >
       {loading ? (
@@ -225,18 +231,20 @@ export function GlassIconButton({
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   const isHc = prefs.highContrast;
   const bg =
     tone === 'clear'
       ? 'transparent'
       : isHc
-        ? '#000000'
+        ? theme.bg
         : tone === 'accent'
-          ? glass.accentFill
-          : glass.fillSubtle;
+          ? theme.tint
+          : theme.raised;
   const border =
-    tone === 'clear' ? 'transparent' : isHc ? '#d0d7de' : tone === 'accent' ? glass.accentBorder : glass.border;
+    tone === 'clear' ? 'transparent' : isHc ? '#d0d7de' : tone === 'accent' ? glass.accentBorder : theme.border;
   return (
     <Pressable
       onPress={onPress}
@@ -251,13 +259,13 @@ export function GlassIconButton({
         { width: size, height: size, borderRadius: size / 2, backgroundColor: bg, borderColor: border },
         disabled && styles.btnDisabled,
         style,
-        pressed && styles.pressedBtn,
+        pressed && (prefs.reduceMotion ? styles.dim : styles.pressedBtn),
       ]}
     >
       <MaterialIcons
         name={icon}
         size={Math.round(size * 0.5)}
-        color={color ?? (isHc ? '#ffffff' : tone === 'accent' ? colors.accent : colors.text)}
+        color={color ?? (isHc ? theme.text : tone === 'accent' ? theme.accent : theme.text)}
       />
     </Pressable>
   );
@@ -275,24 +283,26 @@ export function GlassChip({
   tone?: 'default' | 'accent' | 'action' | 'warn';
   style?: StyleProp<ViewStyle>;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { prefs } = useA11y();
   const isHc = prefs.highContrast;
   const t = {
-    default: { bg: glass.fillSubtle, border: glass.border, fg: colors.muted },
-    accent: { bg: glass.accentFill, border: glass.accentBorder, fg: colors.accent },
-    action: { bg: glass.actionFill, border: glass.actionBorder, fg: colors.actionBright },
-    warn: { bg: glass.warnFill, border: glass.warnBorder, fg: colors.warn },
+    default: { bg: theme.raised, border: theme.border, fg: theme.muted },
+    accent: { bg: theme.tint, border: glass.accentBorder, fg: theme.accent },
+    action: { bg: theme.actionFill, border: glass.actionBorder, fg: theme.actionBright },
+    warn: { bg: theme.warnFill, border: glass.warnBorder, fg: theme.warn },
   }[tone];
   return (
     <View
       style={[
         styles.chip,
-        { backgroundColor: isHc ? '#000000' : t.bg, borderColor: isHc ? '#d0d7de' : t.border },
+        { backgroundColor: isHc ? theme.bg : t.bg, borderColor: isHc ? '#d0d7de' : t.border },
         style,
       ]}
     >
-      {icon && <MaterialIcons name={icon} size={12} color={isHc ? '#ffffff' : t.fg} />}
-      <Text maxFontSizeMultiplier={1.3} style={[styles.chipText, { color: isHc ? '#ffffff' : t.fg }]}>
+      {icon && <MaterialIcons name={icon} size={12} color={isHc ? theme.text : t.fg} />}
+      <Text maxFontSizeMultiplier={1.3} style={[styles.chipText, { color: isHc ? theme.text : t.fg }]}>
         {label}
       </Text>
     </View>
@@ -301,6 +311,7 @@ export function GlassChip({
 
 // Uppercase section label with letter spacing (the app's heading style).
 export function SectionLabel({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
+  const styles = useStyles();
   const { prefs } = useA11y();
   return (
     <Text accessibilityRole="header" style={[styles.section, prefs.highContrast && { color: '#d0d7de' }, style]}>
@@ -309,11 +320,12 @@ export function SectionLabel({ children, style }: { children: React.ReactNode; s
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   panel: {
     borderWidth: 1,
     overflow: 'hidden',
   },
+  dim: { opacity: 0.75 },
   pressedPanel: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   btn: {
     borderRadius: radii.pill,
@@ -323,7 +335,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   btnPrimary: {
-    backgroundColor: colors.action,
+    backgroundColor: theme.accent,
     borderColor: 'transparent',
   },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -346,13 +358,13 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.4 },
   section: {
-    color: colors.muted,
+    color: theme.muted,
     fontSize: 11,
     fontFamily: fonts.extraBold,
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
-});
+}));
 
 // High contrast: solid black panels with a light border (no transparency).
 const hc = StyleSheet.create({

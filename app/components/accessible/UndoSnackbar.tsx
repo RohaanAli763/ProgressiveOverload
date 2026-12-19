@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../../accessibility/A11yContext';
 import React, { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -21,6 +22,8 @@ export default function UndoSnackbar({
   onExpire: () => void;
   bottom?: number;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   useEffect(() => {
     if (!undo) return;
     AccessibilityInfo.announceForAccessibility(`${undo.message}. Undo available.`);
@@ -34,7 +37,7 @@ export default function UndoSnackbar({
 
   return (
     <View style={[styles.bar, { bottom }]}>
-      <MaterialIcons name="delete-outline" size={20} color="#e5e5ea" />
+      <MaterialIcons name="delete-outline" size={20} color={theme.text} />
       <Text style={styles.text} numberOfLines={2}>
         {undo.message}
       </Text>
@@ -50,7 +53,7 @@ export default function UndoSnackbar({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   bar: {
     position: 'absolute',
     left: 14,
@@ -63,16 +66,16 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: '#202329',
+    backgroundColor: theme.raised,
     borderWidth: 1,
-    borderColor: '#373739',
-    shadowColor: '#000',
+    borderColor: theme.raised,
+    shadowColor: theme.bg,
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-  text: { flex: 1, color: '#e5e5ea', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  text: { flex: 1, color: theme.text, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   undoBtn: {
     minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET + 24,
@@ -80,8 +83,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
-  undoText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
+  undoText: { color: theme.accent, fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1 },
   pressed: { opacity: 0.75 },
-});
+}));

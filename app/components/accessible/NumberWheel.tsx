@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Stepper from './Stepper';
 import { clampIndex, formatValue, nearestIndex, parseTyped, stepValue, withValue } from '../../lib/wheel';
 import { triggerHaptic } from '../../input/haptics';
-import { useA11y } from '../../accessibility/A11yContext';
+import { useA11y, themed } from '../../accessibility/A11yContext';
 
 const ITEM_H = 48; // each row is a full touch target, so tapping a neighbour selects it
 const VISIBLE = 5; // odd, so one row sits in the centre band
@@ -43,6 +43,7 @@ export default function NumberWheel({
   integer?: boolean;
   typedMax: number;
 }) {
+  const styles = useStyles();
   // Off-grid values (an old 81 kg, a typed 301, a spoken 81) join the list instead of being rounded
   // away, and stay there so scrolling past them later doesn't shift the rows.
   const [extras, setExtras] = useState<number[]>(() => (base.includes(value) ? [] : [value]));
@@ -54,7 +55,7 @@ export default function NumberWheel({
   const [draft, setDraft] = useState('');
   const scrollRef = useRef<ScrollView>(null);
   const idxRef = useRef(-1); // index currently under the centre band
-  const hc = useA11y().prefs.highContrast;
+  const { colors: theme, prefs: { highContrast: hc } } = useA11y();
 
   // Keep the scroll position in sync when the value changes from outside the scroll
   // (+/- buttons, a tap, typing, TalkBack). Jumps without animation so no ticks fire on the way.
@@ -165,12 +166,12 @@ export default function NumberWheel({
           <>
             <LinearGradient
               pointerEvents="none"
-              colors={['rgba(0, 0, 0, 0.95)', 'rgba(0, 0, 0, 0)']}
+              colors={[theme.bg + '38', theme.bg + '00']}
               style={[styles.fade, { top: 0 }]}
             />
             <LinearGradient
               pointerEvents="none"
-              colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.95)']}
+              colors={[theme.bg + '00', theme.bg + '38']}
               style={[styles.fade, { bottom: 0 }]}
             />
           </>
@@ -199,10 +200,10 @@ export default function NumberWheel({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   root: { flex: 1, gap: 8 },
   label: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 10,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.4,
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#000000',
+    backgroundColor: theme.bg,
     overflow: 'hidden',
   },
   band: {
@@ -223,15 +224,15 @@ const styles = StyleSheet.create({
     top: PAD,
     height: ITEM_H,
     borderRadius: 16,
-    backgroundColor: '#192d42',
+    backgroundColor: theme.tint,
     borderWidth: 1,
-    borderColor: '#144b83',
+    borderColor: theme.accent,
   },
   fade: { position: 'absolute', left: 0, right: 0, height: PAD * 0.9 },
   content: { paddingVertical: PAD },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
-  itemText: { color: '#98989f', fontSize: 18, fontFamily: 'Montserrat_700Bold' },
-  itemTextSelected: { color: '#ffffff', fontSize: 28, fontFamily: 'Montserrat_900Black' },
+  itemText: { color: theme.muted, fontSize: 18, fontFamily: 'Montserrat_700Bold' },
+  itemTextSelected: { color: theme.text, fontSize: 28, fontFamily: 'Montserrat_900Black' },
   typeOverlay: {
     position: 'absolute',
     left: 0,
@@ -246,14 +247,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'transparent',
-    backgroundColor: '#1c1c1e',
-    color: '#e5e5ea',
+    backgroundColor: theme.surface,
+    color: theme.text,
     fontSize: 24,
     fontFamily: 'Montserrat_800ExtraBold',
     textAlign: 'center',
     padding: 0,
   },
-});
+}));
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({

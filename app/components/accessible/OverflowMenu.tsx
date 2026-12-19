@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
-import { useA11y } from '../../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../../accessibility/A11yContext';
 import GlassSheet from '../ui/GlassSheet';
 import { GlassButton } from '../ui/Glass';
 
@@ -25,6 +25,8 @@ export default function OverflowMenu({
   title: string;
   accessibilityLabel: string;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const { prefs } = useA11y();
   const hc = prefs.highContrast;
@@ -38,7 +40,7 @@ export default function OverflowMenu({
         hitSlop={4}
         style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
       >
-        <MaterialIcons name="more-horiz" size={22} color={hc ? '#ffffff' : '#98989f'} />
+        <MaterialIcons name="more-horiz" size={22} color={hc ? theme.text : theme.muted} />
       </Pressable>
 
       <GlassSheet visible={open} onClose={() => setOpen(false)} title={title} closeLabel="Close menu">
@@ -54,12 +56,12 @@ export default function OverflowMenu({
               style={({ pressed }) => [styles.item, hc && hcStyles.item, pressed && styles.itemPressed]}
             >
               <View style={[styles.iconWrap, item.destructive && styles.iconWrapDanger, hc && hcStyles.iconWrap]}>
-                <MaterialIcons name={item.icon} size={20} color={item.destructive ? '#ff453a' : hc ? '#79c0ff' : '#409cff'} />
+                <MaterialIcons name={item.icon} size={20} color={item.destructive ? theme.danger : hc ? '#79c0ff' : theme.accent} />
               </View>
               <Text style={[styles.itemText, hc && hcStyles.text, item.destructive && styles.itemTextDestructive]}>
                 {item.label}
               </Text>
-              <MaterialIcons name="chevron-right" size={20} color={hc ? '#d0d7de' : '#98989f'} />
+              <MaterialIcons name="chevron-right" size={20} color={hc ? '#d0d7de' : theme.muted} />
             </Pressable>
           ))}
         </View>
@@ -69,14 +71,14 @@ export default function OverflowMenu({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   trigger: {
     width: MIN_TOUCH_TARGET - 8,
     height: MIN_TOUCH_TARGET - 8,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
   },
   list: { gap: 8 },
   item: {
@@ -86,25 +88,25 @@ const styles = StyleSheet.create({
     minHeight: 60,
     paddingHorizontal: 12,
     borderRadius: 18,
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  itemPressed: { backgroundColor: '#1a2939' },
+  itemPressed: { backgroundColor: theme.tint },
   iconWrap: {
     width: 38,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
-  iconWrapDanger: { backgroundColor: '#3c2222' },
-  itemText: { flex: 1, color: '#ffffff', fontSize: 16, fontFamily: 'Montserrat_700Bold' },
-  itemTextDestructive: { color: '#ff453a' },
+  iconWrapDanger: { backgroundColor: theme.dangerFill },
+  itemText: { flex: 1, color: theme.text, fontSize: 16, fontFamily: 'Montserrat_700Bold' },
+  itemTextDestructive: { color: theme.danger },
   cancel: { marginTop: 12 },
   pressed: { opacity: 0.75 },
-});
+}));
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({

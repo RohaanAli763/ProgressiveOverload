@@ -665,6 +665,7 @@ export async function fetchImprovementsOrNull(): Promise<any[] | null> {
       .select(`
         id,
         exercise_id,
+        set_id,
         weight,
         reps,
         logged_at,
@@ -779,16 +780,24 @@ export async function fetchSetLogsOrNull(exerciseIds?: string[]): Promise<SetLog
           name
         )
       `)
-      .order('logged_at', { ascending: true });
+      .order('logged_at', { ascending: true })
+      .order('id', { ascending: true });
 
     if (exerciseIds) query = query.in('exercise_id', exerciseIds);
 
-    const { data, error } = await query;
-    if (error) {
-      console.error('[Supabase] Error fetching set logs:', error.message);
-      return null;
+    const pageSize = 500;
+    const rows: NonNullable<Awaited<typeof query>['data']> = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await query.range(offset, offset + pageSize - 1);
+      if (error) {
+        console.error('[Supabase] Error fetching set logs:', error.message);
+        return null;
+      }
+      if (!data?.length) break;
+      rows.push(...data);
+      if (data.length < pageSize) break;
     }
-    return (data || []).map((row: any) => ({
+    return rows.map((row: any) => ({
       id: row.id,
       exerciseId: row.exercise_id,
       exerciseName: row.exercises?.name ?? null,

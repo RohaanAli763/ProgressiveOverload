@@ -40,3 +40,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Portable Blender and MPFB workspace
+/.tools/anatomy/
+/scripts/__pycache__/

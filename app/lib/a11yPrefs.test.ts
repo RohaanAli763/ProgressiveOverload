@@ -32,3 +32,8 @@ describe('parsePrefs', () => {
     expect(parsePrefs(JSON.stringify({ leftHanded: true }), base)).toEqual({ ...base, leftHanded: true });
   });
 });
+
+test('restores valid themes and ignores unsupported names', () => {
+  expect(parsePrefs(JSON.stringify({ theme: 'apex' })).theme).toBe('apex');
+  expect(parsePrefs(JSON.stringify({ theme: 'constructor' })).theme).toBe('volt');
+});

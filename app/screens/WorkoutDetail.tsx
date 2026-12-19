@@ -34,11 +34,12 @@ import ElapsedClock from '../components/accessible/ElapsedClock';
 import WorkoutSummary from '../components/WorkoutSummary';
 import { triggerHaptic } from '../input/haptics';
 import { speak } from '../input/speech';
-import { useA11y } from '../accessibility/A11yContext';
+import { useA11y, useTheme, themed } from '../accessibility/A11yContext';
 import { useSwipe } from '../input/useSwipe';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassButton, GlassCard, GlassIconButton, Sheen } from '../components/ui/Glass';
+import { Reveal } from '../components/ui/Reveal';
 import {
   DEFAULT_REST_SEC,
   doneKey,
@@ -125,6 +126,8 @@ function SetRow({
   onDelete: () => void;
   onToggleDone: () => void;
 }) {
+  const theme = useTheme();
+  const rowS = useRowS();
   const hc = useA11y().prefs.highContrast;
   return (
     <Pressable
@@ -177,11 +180,11 @@ function SetRow({
           {done && !hc && (
             <LinearGradient
               pointerEvents="none"
-              colors={['#228639', '#228639']}
+              colors={[theme.action, theme.action]}
               style={[StyleSheet.absoluteFill, { borderRadius: 22 }]}
             />
           )}
-          <MaterialIcons name="check" size={22} color={done || hc ? '#fff' : '#98989f'} />
+          <MaterialIcons name={done ? 'check' : 'radio-button-unchecked'} size={22} color={done || hc ? '#fff' : theme.muted} />
         </Pressable>
       ) : (
         <Pressable
@@ -191,14 +194,14 @@ function SetRow({
           accessibilityLabel={`Delete set ${displayNum}`}
           style={({ pressed }) => [rowS.delBtn, pressed && rowS.delBtnPressed]}
         >
-          <MaterialIcons name="close" size={16} color={hc ? '#ffffff' : '#98989f'} />
+          <MaterialIcons name="close" size={16} color={hc ? theme.text : theme.muted} />
         </Pressable>
       )}
     </Pressable>
   );
 }
 
-const rowS = StyleSheet.create({
+const useRowS = themed(theme => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -207,31 +210,31 @@ const rowS = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 16,
   },
-  rowPressed: { backgroundColor: '#1b2430' },
-  rowDone: { backgroundColor: '#1f3626' },
+  rowPressed: { backgroundColor: theme.tint },
+  rowDone: { backgroundColor: theme.actionFill },
   badge: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#2a2a2b',
+    backgroundColor: theme.raised,
     borderWidth: 1,
-    borderColor: '#333335',
+    borderColor: theme.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
-  badgeText: { color: '#e5e5ea', fontSize: 12, fontFamily: 'Montserrat_800ExtraBold' },
+  badgeText: { color: theme.text, fontSize: 12, fontFamily: 'Montserrat_800ExtraBold' },
   prevText: {
     flex: 1,
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
   },
   valueBox: {
-    width: 60,
-    height: 38,
-    backgroundColor: '#2a2a2b',
+    width: 54,
+    height: 40,
+    backgroundColor: theme.raised,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -240,11 +243,11 @@ const rowS = StyleSheet.create({
     marginHorizontal: 3,
   },
   valueText: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 15,
     fontFamily: 'Montserrat_800ExtraBold',
   },
-  emptyValue: { color: '#8e8e93' },
+  emptyValue: { color: theme.placeholder },
   delBtn: {
     width: 30,
     height: 30,
@@ -253,22 +256,22 @@ const rowS = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 4,
   },
-  delBtnPressed: { backgroundColor: '#3c2222' },
+  delBtnPressed: { backgroundColor: theme.dangerFill },
   checkBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#3c3c3e',
-    backgroundColor: '#2a2a2b',
+    borderColor: theme.raised,
+    backgroundColor: theme.raised,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 6,
     overflow: 'hidden',
   },
-  checkBtnDone: { backgroundColor: '#228639', borderColor: 'transparent'},
+  checkBtnDone: { backgroundColor: theme.action, borderColor: 'transparent'},
   checkPressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
-});
+}));
 
 // High contrast overrides for set rows (highContrastPalette in tokens.ts).
 const rowHC = StyleSheet.create({
@@ -283,12 +286,13 @@ const rowHC = StyleSheet.create({
 
 // Visual only: each row's accessibilityLabel already says what the columns mean.
 function SetTableHeader({ active }: { active: boolean }) {
+  const thS = useThS();
   const hc = useA11y().prefs.highContrast;
   const cell = [thS.cell, hc && thHC.cell];
   return (
     <View style={thS.row} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Text style={[cell, thS.setCol]} maxFontSizeMultiplier={1.3}>SET</Text>
-      <Text style={[cell, thS.prevCol]} maxFontSizeMultiplier={1.3}>PREVIOUS</Text>
+      <Text style={[cell, thS.prevCol]} maxFontSizeMultiplier={1.3}>PREV</Text>
       <Text style={[cell, thS.valCol]} maxFontSizeMultiplier={1.3}>KG</Text>
       <Text style={[cell, thS.valCol]} maxFontSizeMultiplier={1.3}>REPS</Text>
       {active ? <Text style={[cell, thS.doneCol]} maxFontSizeMultiplier={1.3}>DONE</Text> : <View style={thS.delCol} />}
@@ -296,7 +300,7 @@ function SetTableHeader({ active }: { active: boolean }) {
   );
 }
 
-const thS = StyleSheet.create({
+const useThS = themed(theme => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,13 +308,13 @@ const thS = StyleSheet.create({
     paddingBottom: 6,
     marginBottom: 2,
   },
-  cell: { color: '#98989f', fontSize: 9, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 1.2 },
+  cell: { color: theme.muted, fontSize: 12, lineHeight: 17, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.2 },
   setCol: { width: 38 },
   prevCol: { flex: 1 },
-  valCol: { width: 66, textAlign: 'center' },
+  valCol: { width: 60, textAlign: 'center' },
   delCol: { width: 34 },
   doneCol: { width: 50, textAlign: 'center' },
-});
+}));
 
 const thHC = StyleSheet.create({ cell: { color: '#d0d7de' } });
 
@@ -339,6 +343,8 @@ function ExerciseCard({
   onViewProgress: () => void;
   onEditRoutine: () => void;
 }) {
+  const theme = useTheme();
+  const exS = useExS();
   const hc = useA11y().prefs.highContrast;
   // Rare actions live behind ⋮ (Hick's law). Editing the routine leaves the screen, so not mid-workout.
   const menuItems = [
@@ -383,21 +389,18 @@ function ExerciseCard({
         accessibilityLabel={`Add set to ${exercise.name}`}
         style={({ pressed }) => [exS.addBtn, hc && exHC.addBtn, pressed && exS.addBtnPressed]}
       >
-        <MaterialIcons name="add" size={18} color={hc ? '#79c0ff' : '#409cff'} />
+        <MaterialIcons name="add" size={18} color={hc ? '#79c0ff' : theme.accent} />
         <Text style={[exS.addText, hc && exHC.accent]}>Add set</Text>
       </Pressable>
     </View>
   );
 }
 
-const exS = StyleSheet.create({
+const useExS = themed(theme => StyleSheet.create({
   card: {
-    backgroundColor: '#121214',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    marginTop: 10,
-    paddingTop: 12,
+    borderTopWidth: 1,
+    borderColor: theme.border,
+    paddingTop: 8,
     paddingBottom: 6,
     paddingHorizontal: 4,
     overflow: 'hidden',
@@ -409,15 +412,15 @@ const exS = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 4,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#30d158' },
+  dot: { width: 4, height: 18, borderRadius: 2, backgroundColor: theme.accent },
   name: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 16,
     fontFamily: 'Montserrat_800ExtraBold',
     flex: 1,
   },
   prescription: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 13,
     lineHeight: 19,
     fontFamily: 'Inter_400Regular',
@@ -429,20 +432,19 @@ const exS = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    alignSelf: 'flex-start',
-    marginLeft: 10,
+    marginHorizontal: 8,
     marginTop: 6,
     marginBottom: 6,
     paddingHorizontal: 16,
-    minHeight: 40,
-    borderRadius: 999,
-    backgroundColor: '#1a2939',
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   addBtnPressed: { opacity: 0.6 },
-  addText: { color: '#409cff', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-});
+  addText: { color: theme.accent, fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+}));
 
 const exHC = StyleSheet.create({
   card: { backgroundColor: '#000000', borderColor: '#d0d7de' },
@@ -455,6 +457,7 @@ const exHC = StyleSheet.create({
 // ─── MuscleGroupAccordion ─────────────────────────────────────────────────────
 
 function MuscleGroupAccordion({
+  initiallyOpen,
   mg,
   setsMap,
   active,
@@ -466,6 +469,7 @@ function MuscleGroupAccordion({
   onViewProgress,
   onEditRoutine,
 }: {
+  initiallyOpen: boolean;
   mg: MuscleGroup;
   setsMap: Record<string, LocalSet[]>;
   active: boolean;
@@ -477,8 +481,13 @@ function MuscleGroupAccordion({
   onViewProgress: (exId: string, exName: string) => void;
   onEditRoutine: () => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const theme = useTheme();
+  const mgS = useMgS();
+  const [expanded, setExpanded] = useState(initiallyOpen);
   const totalSets = mg.exercises.reduce((n, ex) => n + (setsMap[ex.id]?.length ?? 0), 0);
+  const completed = mg.exercises.reduce((n, ex) =>
+    n + (setsMap[ex.id] ?? []).filter(set => doneSets[doneKey(ex.id, set.setNumber)]).length, 0);
+  const complete = active && totalSets > 0 && completed === totalSets;
   const hc = useA11y().prefs.highContrast;
 
   return (
@@ -486,49 +495,55 @@ function MuscleGroupAccordion({
       <Pressable
         onPress={() => setExpanded((v) => !v)}
         accessibilityRole="button"
-        accessibilityLabel={`${mg.name}, ${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`}
+        accessibilityLabel={`${mg.name}, ${totalSets} sets${active ? ', ' + completed + ' complete' : ''}`}
         accessibilityState={{ expanded }}
         style={({ pressed }) => [mgS.header, pressed && mgS.headerPressed]}
       >
         <View style={[mgS.chevron, hc && mgHC.badge]}>
           <MaterialIcons
-            name={expanded ? 'keyboard-arrow-down' : 'keyboard-arrow-right'}
+            name={expanded ? 'expand-less' : 'expand-more'}
             size={20}
-            color={hc ? '#79c0ff' : '#409cff'}
+            color={hc ? '#79c0ff' : theme.accent}
           />
         </View>
-        <Text style={[mgS.title, hc && mgHC.text]}>{mg.name}</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[mgS.title, hc && mgHC.text]}>{mg.name}</Text>
+          {!expanded && <Text style={mgS.preview} numberOfLines={1}>{mg.exercises.map(ex => ex.name).join(' · ')}</Text>}
+        </View>
         <View style={[mgS.badge, hc && mgHC.badge]}>
+          {complete && <MaterialIcons name="check-circle" color={theme.actionBright} size={16} />}
           <Text style={[mgS.badgeText, hc && mgHC.muted]} maxFontSizeMultiplier={1.3}>
-            {totalSets} {totalSets === 1 ? 'set' : 'sets'}
+            {active && totalSets ? `${completed}/` : ''}{totalSets} {totalSets === 1 ? 'set' : 'sets'}
           </Text>
         </View>
       </Pressable>
 
       {expanded && (
-        <View style={mgS.body}>
-          {mg.exercises.map((ex) => (
-            <ExerciseCard
-              key={ex.id}
-              exercise={ex}
-              sets={setsMap[ex.id] ?? []}
-              active={active}
-              doneSets={doneSets}
-              onTapSet={(idx) => onTapSet(ex.id, ex.name, idx)}
-              onDeleteSet={(idx) => onDeleteSet(ex.id, idx)}
-              onAddSet={() => onAddSet(ex.id, ex.name)}
-              onToggleDone={(idx) => onToggleDone(ex.id, ex.name, idx)}
-              onViewProgress={() => onViewProgress(ex.id, ex.name)}
-              onEditRoutine={onEditRoutine}
-            />
-          ))}
-        </View>
+        <Reveal>
+          <View style={mgS.body}>
+            {mg.exercises.map((ex) => (
+              <ExerciseCard
+                key={ex.id}
+                exercise={ex}
+                sets={setsMap[ex.id] ?? []}
+                active={active}
+                doneSets={doneSets}
+                onTapSet={(idx) => onTapSet(ex.id, ex.name, idx)}
+                onDeleteSet={(idx) => onDeleteSet(ex.id, idx)}
+                onAddSet={() => onAddSet(ex.id, ex.name)}
+                onToggleDone={(idx) => onToggleDone(ex.id, ex.name, idx)}
+                onViewProgress={() => onViewProgress(ex.id, ex.name)}
+                onEditRoutine={onEditRoutine}
+              />
+            ))}
+          </View>
+        </Reveal>
       )}
     </GlassCard>
   );
 }
 
-const mgS = StyleSheet.create({
+const useMgS = themed(theme => StyleSheet.create({
   container: {
     marginBottom: 14,
   },
@@ -540,28 +555,30 @@ const mgS = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 56,
   },
-  headerPressed: { backgroundColor: '#252527' },
+  headerPressed: { backgroundColor: theme.raised },
   chevron: {
     width: 30,
     height: 30,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1a2939',
+    backgroundColor: theme.tint,
   },
-  title: { flex: 1, color: '#ffffff', fontSize: 17, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: -0.2 },
+  title: { color: theme.text, fontSize: 18, lineHeight: 23, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: -0.4 },
+  preview: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   badge: {
-    backgroundColor: '#2a2a2b',
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: theme.raised,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
-    borderColor: '#333335',
+    borderColor: theme.border,
   },
-  badgeText: { color: '#98989f', fontSize: 11, fontFamily: 'Montserrat_700Bold' },
+  badgeText: { color: theme.muted, fontSize: 12, lineHeight: 17, fontFamily: 'Montserrat_700Bold' },
   // (mgHC below holds the high contrast overrides)
   body: { paddingHorizontal: 10, paddingBottom: 10 },
-});
+}));
 
 const mgHC = StyleSheet.create({
   container: { backgroundColor: '#121214', borderColor: '#d0d7de' },
@@ -597,6 +614,8 @@ function EditSetModal({
   onSave: (weight: number, reps: number) => void;
   onCancel: () => void;
 }) {
+  const theme = useTheme();
+  const modalS = useModalS();
   const [weight, setWeight] = useState(initialWeight ?? DEFAULT_WEIGHT);
   const [reps, setReps] = useState(initialReps ?? DEFAULT_REPS);
   const { prefs } = useA11y();
@@ -667,7 +686,7 @@ function EditSetModal({
           {/* Title */}
           <View style={modalS.titleRow}>
             <View style={modalS.titleIcon}>
-              <MaterialIcons name="edit" size={16} color="#409cff" />
+              <MaterialIcons name="edit" size={16} color={theme.accent} />
             </View>
             <Text style={[modalS.title, hc && modalHC.text]} numberOfLines={1} accessibilityRole="header">
               {exName}
@@ -740,7 +759,7 @@ function EditSetModal({
   );
 }
 
-const modalS = StyleSheet.create({
+const useModalS = themed(theme => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.62)',
@@ -749,7 +768,7 @@ const modalS = StyleSheet.create({
   card: {
     marginHorizontal: 8,
     marginBottom: 8,
-    backgroundColor: '#050403',
+    backgroundColor: theme.bg,
     borderRadius: 28,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -764,7 +783,7 @@ const modalS = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#545458',
+    backgroundColor: theme.border,
     marginBottom: 4,
   },
   titleIcon: {
@@ -773,7 +792,7 @@ const modalS = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.tint,
   },
   titleRow: {
     flexDirection: 'row',
@@ -782,12 +801,12 @@ const modalS = StyleSheet.create({
   },
   title: {
     flex: 1,
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
   },
   setChip: {
-    backgroundColor: '#1a2939',
+    backgroundColor: theme.tint,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 99,
@@ -795,13 +814,13 @@ const modalS = StyleSheet.create({
     borderColor: 'transparent',
   },
   setChipText: {
-    color: '#409cff',
+    color: theme.accent,
     fontSize: 10,
     fontFamily: 'Montserrat_700Bold',
     letterSpacing: 0.5,
   },
   lastText: {
-    color: '#e5e5ea',
+    color: theme.text,
     fontSize: 13,
     fontFamily: 'Montserrat_700Bold',
   },
@@ -810,7 +829,7 @@ const modalS = StyleSheet.create({
     gap: 12,
   },
   hint: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     lineHeight: 17,
@@ -825,7 +844,7 @@ const modalS = StyleSheet.create({
   cancelBtn: { flex: 1 },
   saveBtn: { flex: 2 },
   saveText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.5 },
-});
+}));
 
 const modalHC = StyleSheet.create({
   card: { backgroundColor: '#000000', borderColor: '#d0d7de' },
@@ -852,6 +871,8 @@ function EditRoutineModal({
   onAddExercise: (mgId: string, name: string, prescription?: string) => Promise<void>;
   onDeleteExercise: (exId: string, name: string) => Promise<void>;
 }) {
+  const theme = useTheme();
+  const ermS = useErmS();
   const [addingMg, setAddingMg] = useState(false);
   const [newMgName, setNewMgName] = useState('');
 
@@ -896,11 +917,11 @@ function EditRoutineModal({
           {/* Header */}
           <View style={ermS.header}>
             <View style={ermS.titleRow}>
-              <MaterialIcons name="edit-note" size={22} color="#409cff" />
+              <MaterialIcons name="edit-note" size={22} color={theme.accent} />
               <Text style={ermS.title}>Edit Routine Structure</Text>
             </View>
             <Pressable onPress={onClose} style={({ pressed }) => [ermS.closeBtn, pressed && ermS.pressed]}>
-              <MaterialIcons name="close" size={20} color="#98989f" />
+              <MaterialIcons name="close" size={20} color={theme.muted} />
             </Pressable>
           </View>
 
@@ -917,7 +938,7 @@ function EditRoutineModal({
                     hitSlop={8}
                     style={({ pressed }) => [ermS.delBtn, pressed && ermS.pressed]}
                   >
-                    <MaterialIcons name="delete-outline" size={18} color="#ff453a" />
+                    <MaterialIcons name="delete-outline" size={18} color={theme.danger} />
                   </Pressable>
                 </View>
 
@@ -936,7 +957,7 @@ function EditRoutineModal({
                         hitSlop={8}
                         style={({ pressed }) => [ermS.delBtn, pressed && ermS.pressed]}
                       >
-                        <MaterialIcons name="close" size={16} color="#8e8e93" />
+                        <MaterialIcons name="close" size={16} color={theme.placeholder} />
                       </Pressable>
                     </View>
                   ))}
@@ -948,7 +969,7 @@ function EditRoutineModal({
                     <TextInput
                       style={ermS.input}
                       placeholder="Exercise Name (e.g. Incline Bench Press)"
-                      placeholderTextColor="#8e8e93"
+                      placeholderTextColor={theme.placeholder}
                       value={newExName}
                       onChangeText={setNewExName}
                       autoFocus
@@ -956,7 +977,7 @@ function EditRoutineModal({
                     <TextInput
                       style={ermS.inputSmall}
                       placeholder="Prescription / Notes (e.g. 3x8-10 reps)"
-                      placeholderTextColor="#8e8e93"
+                      placeholderTextColor={theme.placeholder}
                       value={newExPrescription}
                       onChangeText={setNewExPrescription}
                     />
@@ -985,7 +1006,7 @@ function EditRoutineModal({
                     onPress={() => { setAddingExMgId(mg.id); setNewExName(''); setNewExPrescription(''); }}
                     style={({ pressed }) => [ermS.addExBtn, pressed && ermS.pressed]}
                   >
-                    <MaterialIcons name="add" size={14} color="#409cff" />
+                    <MaterialIcons name="add" size={14} color={theme.accent} />
                     <Text style={ermS.addExText}>Add Exercise to {mg.name}</Text>
                   </Pressable>
                 )}
@@ -999,7 +1020,7 @@ function EditRoutineModal({
                 <TextInput
                   style={ermS.input}
                   placeholder="Group Name (e.g. Biceps & Forearms)"
-                  placeholderTextColor="#8e8e93"
+                  placeholderTextColor={theme.placeholder}
                   value={newMgName}
                   onChangeText={setNewMgName}
                   autoFocus
@@ -1029,7 +1050,7 @@ function EditRoutineModal({
                 onPress={() => { setAddingMg(true); setNewMgName(''); }}
                 style={({ pressed }) => [ermS.addMgBtn, pressed && ermS.pressed]}
               >
-                <MaterialIcons name="add-circle-outline" size={16} color="#228639" />
+                <MaterialIcons name="add-circle-outline" size={16} color={theme.action} />
                 <Text style={ermS.addMgText}>Add Muscle Group</Text>
               </Pressable>
             )}
@@ -1045,7 +1066,7 @@ function EditRoutineModal({
   );
 }
 
-const ermS = StyleSheet.create({
+const useErmS = themed(theme => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.8)',
@@ -1053,7 +1074,7 @@ const ermS = StyleSheet.create({
   },
   card: {
     maxHeight: '85%',
-    backgroundColor: '#1c1c1e',
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderWidth: 1,
@@ -1067,12 +1088,12 @@ const ermS = StyleSheet.create({
     justifyContent: 'space-between',
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { color: '#dae3ee', fontSize: 17, fontFamily: 'Montserrat_700Bold' },
+  title: { color: theme.text, fontSize: 17, fontFamily: 'Montserrat_700Bold' },
   closeBtn: { padding: 4 },
-  subtitle: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  subtitle: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   scrollContent: { paddingVertical: 8, gap: 14 },
   mgCard: {
-    backgroundColor: '#121214',
+    backgroundColor: theme.surface,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -1080,14 +1101,14 @@ const ermS = StyleSheet.create({
     gap: 8,
   },
   mgHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  mgTitle: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  mgTitle: { color: theme.accent, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   delBtn: { padding: 4, borderRadius: 6 },
   exList: { gap: 6 },
   exRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1c1c1e',
+    backgroundColor: theme.surface,
     borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -1095,49 +1116,49 @@ const ermS = StyleSheet.create({
     borderColor: 'transparent',
   },
   exInfo: { flex: 1, gap: 4 },
-  exName: { color: '#e5e5ea', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
-  exPrescription: { color: '#98989f', fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  exName: { color: theme.text, fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  exPrescription: { color: theme.muted, fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
   addExBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
-  addExText: { color: '#409cff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  addExText: { color: theme.accent, fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   addMgBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#1d2922',
+    backgroundColor: theme.actionFill,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 10,
     paddingVertical: 12,
     marginTop: 4,
   },
-  addMgText: { color: '#30d158', fontSize: 13, fontFamily: 'Montserrat_700Bold' },
+  addMgText: { color: theme.actionBright, fontSize: 13, fontFamily: 'Montserrat_700Bold' },
   addForm: {
-    backgroundColor: '#1c1c1e',
+    backgroundColor: theme.surface,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: 'transparent',
     padding: 12,
     gap: 8,
   },
-  formLabel: { color: '#98989f', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
+  formLabel: { color: theme.muted, fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.5 },
   input: {
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 7,
-    color: '#e5e5ea',
+    color: theme.text,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   inputSmall: {
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 7,
-    color: '#e5e5ea',
+    color: theme.text,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     paddingHorizontal: 10,
@@ -1145,16 +1166,16 @@ const ermS = StyleSheet.create({
   },
   addFormActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
   formCancelBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  formCancelText: { color: '#98989f', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
+  formCancelText: { color: theme.muted, fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   formAddBtn: {
-    backgroundColor: '#228639',
+    backgroundColor: theme.action,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 6,
   },
   formAddText: { color: '#fff', fontSize: 12, fontFamily: 'Montserrat_700Bold' },
   doneBtn: {
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 10,
@@ -1162,13 +1183,15 @@ const ermS = StyleSheet.create({
     alignItems: 'center',
     marginTop: 4,
   },
-  doneText: { color: '#e5e5ea', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  doneText: { color: theme.text, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   pressed: { opacity: 0.7 },
-});
+}));
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProps) {
+  const theme = useTheme();
+  const s = useS();
   const [workoutDay, setWorkoutDay] = useState<WorkoutDay>(day);
 
   // Build initial local set state from workout day data
@@ -1618,6 +1641,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   });
 
   const doneCount = Object.keys(doneSets).length;
+  const setCount = Object.values(setsMap).reduce((sum, sets) => sum + sets.length, 0);
   const exerciseTotal = workoutDay.muscleGroups.reduce((n, mg) => n + mg.exercises.length, 0);
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -1677,29 +1701,32 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
         {/* Left-aligned Workout Day Title & Note */}
         <View style={s.dayTitleContainer}>
-          <Text style={[s.eyebrow, hc && sHC.muted]}>
-            {session ? 'Workout in progress' : 'Workout'} · {exerciseTotal} {exerciseTotal === 1 ? 'exercise' : 'exercises'}
-          </Text>
+          <Text style={[s.eyebrow, hc && sHC.muted]}>{session ? 'In session' : 'Routine'}</Text>
           <Text style={[s.dayTitleText, hc && sHC.text]} accessibilityRole="header">{workoutDay.name}</Text>
           {!!workoutDay.note && (
             <Text style={[s.noteTextPlain, hc && sHC.muted]}>{workoutDay.note}</Text>
           )}
         </View>
 
-        {/* Hint */}
-        <View style={[s.hintRow, hc && sHC.hintRow]}>
-          <MaterialIcons name="touch-app" size={13} color={hc ? '#d0d7de' : '#98989f'} />
-          <Text style={[s.hintText, hc && sHC.muted]}>
-            {session
-              ? 'Tap ✓ when a set is done. Tap the row to change weight or reps.'
-              : 'Tap a set row to log weight & reps'}
+        <View style={s.sessionInfo}>
+          <MaterialIcons name="fitness-center" size={18} color={theme.accent} />
+          <Text style={s.hintText}>{exerciseTotal} {exerciseTotal === 1 ? 'exercise' : 'exercises'}</Text>
+          <Text style={s.counter} accessibilityLiveRegion="polite">
+            {session ? `${doneCount} / ${setCount} sets done` : `${setCount} ${setCount === 1 ? 'set' : 'sets'}`}
           </Text>
         </View>
+        {session && setCount > 0 && (
+          <View style={s.track} accessibilityRole="progressbar" accessibilityLabel="Sets completed"
+            accessibilityValue={{ min: 0, max: setCount, now: doneCount }}>
+            <View style={[s.progress, {width: `${Math.min(100, doneCount / setCount * 100)}%`}]} />
+          </View>
+        )}
 
         {/* Muscle group accordions */}
-        {workoutDay.muscleGroups.map((mg) => (
+        {workoutDay.muscleGroups.map((mg, index) => (
           <MuscleGroupAccordion
             key={mg.id}
+            initiallyOpen={index === 0}
             mg={mg}
             setsMap={setsMap}
             active={!!session}
@@ -1719,7 +1746,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
         {!hc && (
           <LinearGradient
             pointerEvents="none"
-            colors={['#000000', '#000000']}
+            colors={[theme.bg, theme.bg]}
             locations={[0, 0.45]}
             style={StyleSheet.absoluteFill}
           />
@@ -1735,13 +1762,12 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
         )}
         {session ? (
           <GlassButton
-            label={`Finish workout · ${doneCount} ${doneCount === 1 ? 'set' : 'sets'}`}
+            label="Finish workout"
             icon="flag"
-            variant="glass"
+            variant="primary"
             size="lg"
             onPress={confirmFinish}
             accessibilityLabel={`Finish workout, ${doneCount} ${doneCount === 1 ? 'set' : 'sets'} done`}
-            style={s.finishBtn}
             textStyle={s.bigBtnText}
           />
         ) : (
@@ -1785,7 +1811,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
       {isSavingWorkout && (
         <View style={s.savingOverlay}>
           <GlassCard tone="strong" style={s.savingCard}>
-            <ActivityIndicator size="large" color="#409cff" />
+            <ActivityIndicator size="large" color={theme.accent} />
             <Text style={s.savingText}>Saving workout…</Text>
           </GlassCard>
         </View>
@@ -1796,7 +1822,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
 // ─── Screen Styles ────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themed(theme => StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent' },
 
   header: {
@@ -1815,10 +1841,10 @@ const s = StyleSheet.create({
     minWidth: 60,
     paddingVertical: 4,
   },
-  backText: { color: '#409cff', fontSize: 14, fontFamily: 'Montserrat_700Bold' },
+  backText: { color: theme.accent, fontSize: 14, fontFamily: 'Montserrat_700Bold' },
   headerTitle: {
     flex: 1,
-    color: '#dae3ee',
+    color: theme.text,
     fontSize: 16,
     fontFamily: 'Montserrat_700Bold',
     textAlign: 'center',
@@ -1832,25 +1858,25 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#1a2635',
+    backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: 'transparent',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 7,
   },
-  editBtnText: { color: '#409cff', fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
+  editBtnText: { color: theme.accent, fontSize: 11, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
   doneBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#228639',
+    backgroundColor: theme.action,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 7,
     minWidth: 72,
     justifyContent: 'center',
-    shadowColor: '#228639',
+    shadowColor: theme.action,
     shadowOpacity: 0.3,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
@@ -1867,20 +1893,20 @@ const s = StyleSheet.create({
   dayTitleContainer: {
     alignItems: 'flex-start',
     justifyContent: 'flex-start',
-    marginBottom: 14,
+    marginBottom: 6,
     marginTop: 8,
     paddingHorizontal: 4,
     gap: 4,
   },
   eyebrow: {
-    color: '#98989f',
+    color: theme.accent,
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   dayTitleText: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 32,
     lineHeight: 38,
     fontFamily: 'Montserrat_900Black',
@@ -1888,14 +1914,14 @@ const s = StyleSheet.create({
     textAlign: 'left',
   },
   noteTextPlain: {
-    color: '#98989f',
+    color: theme.muted,
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     lineHeight: 20,
   },
 
   noteCard: {
-    backgroundColor: '#120b01',
+    backgroundColor: theme.warnFill,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 10,
@@ -1905,24 +1931,14 @@ const s = StyleSheet.create({
     gap: 6,
   },
   noteIconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  noteLabel: { color: '#ff9f0a', fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 1 },
-  noteText: { color: '#e6b85c', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
+  noteLabel: { color: theme.warn, fontSize: 9, fontFamily: 'Montserrat_700Bold', letterSpacing: 1 },
+  noteText: { color: theme.warn, fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
 
-  hintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginBottom: 14,
-    marginHorizontal: 2,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#2c2c2e',
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  hintText: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', flexShrink: 1 },
+  sessionInfo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 5, marginBottom: 14 },
+  counter: { marginLeft: 'auto', color: theme.text, fontFamily: 'Montserrat_700Bold', fontSize: 13, lineHeight: 19 },
+  track: { height: 7, borderRadius: 4, backgroundColor: theme.raised, marginBottom: 16, marginHorizontal: 4 },
+  progress: { height: 7, borderRadius: 4, backgroundColor: theme.accent },
+  hintText: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', flexShrink: 1 },
 
   bottomBar: {
     position: 'absolute',
@@ -1930,18 +1946,14 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: 16,
-    paddingTop: 28,
+    paddingTop: 12,
     paddingBottom: 14,
-  },
-  finishBtn: {
-    backgroundColor: '#1f3927',
-    borderColor: 'transparent',
   },
   bigBtnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
 
   savingOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#000000',
+    backgroundColor: theme.bg,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,
@@ -1953,11 +1965,11 @@ const s = StyleSheet.create({
     minWidth: 180,
   },
   savingText: {
-    color: '#e5e5ea',
+    color: theme.text,
     fontSize: 14,
     fontFamily: 'Montserrat_700Bold',
   },
-});
+}));
 
 // High contrast overrides for the screen shell (highContrastPalette in tokens.ts).
 const sHC = StyleSheet.create({
@@ -1965,6 +1977,5 @@ const sHC = StyleSheet.create({
   header: { borderBottomColor: '#d0d7de' },
   text: { color: '#ffffff' },
   muted: { color: '#d0d7de' },
-  hintRow: { backgroundColor: '#000000', borderColor: '#d0d7de' },
   bottomBar: { backgroundColor: '#000000', borderTopWidth: 1, borderTopColor: '#d0d7de', paddingTop: 12 },
 });

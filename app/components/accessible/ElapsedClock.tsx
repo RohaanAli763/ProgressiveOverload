@@ -1,9 +1,11 @@
+import { themed } from '../../accessibility/A11yContext';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatClock, spokenDuration } from '../../lib/session';
 
 // Workout duration shown in the header. Ticks on its own so the rest of the screen doesn't re-render every second.
 export default function ElapsedClock({ startedAt }: { startedAt: number }) {
+  const styles = useStyles();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export default function ElapsedClock({ startedAt }: { startedAt: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -29,10 +31,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     minHeight: 40,
     borderRadius: 99,
-    backgroundColor: '#1f3927',
+    backgroundColor: theme.actionFill,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#30d158' },
-  text: { color: '#ffffff', fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', fontVariant: ['tabular-nums'] },
-});
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.actionBright },
+  text: { color: theme.text, fontSize: 14, fontFamily: 'Montserrat_800ExtraBold', fontVariant: ['tabular-nums'] },
+}));

@@ -1,3 +1,4 @@
+import { useTheme, themed } from '../accessibility/A11yContext';
 import React from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -16,6 +17,8 @@ export default function WorkoutSummary({
   prCount: number;
   onClose: () => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const stats = summary
     ? [
         { key: 'time', icon: 'timer', value: formatClock(summary.durationSec), label: 'TIME', spoken: spokenDuration(summary.durationSec) },
@@ -31,7 +34,7 @@ export default function WorkoutSummary({
         <View style={styles.card}>
           <Sheen radius={28} />
           <View style={styles.trophy}>
-            <MaterialIcons name="emoji-events" size={40} color="#ffd60a" />
+            <MaterialIcons name="emoji-events" size={40} color={theme.warn} />
           </View>
           <Text style={styles.title} accessibilityRole="header">
             Workout done
@@ -43,7 +46,7 @@ export default function WorkoutSummary({
 
           {prCount > 0 && (
             <View style={styles.prRow} accessible accessibilityLabel={`${prCount} new personal ${prCount === 1 ? 'record' : 'records'}`}>
-              <MaterialIcons name="emoji-events" size={18} color="#ffd60a" />
+              <MaterialIcons name="emoji-events" size={18} color={theme.warn} />
               <Text style={styles.prText}>
                 {prCount} NEW {prCount === 1 ? 'PR' : 'PRS'}
               </Text>
@@ -53,7 +56,7 @@ export default function WorkoutSummary({
           <View style={styles.grid}>
             {stats.map((st) => (
               <View key={st.key} style={styles.stat} accessible accessibilityLabel={st.spoken}>
-                <MaterialIcons name={st.icon} size={18} color="#409cff" />
+                <MaterialIcons name={st.icon} size={18} color={theme.accent} />
                 <Text style={styles.statValue} maxFontSizeMultiplier={1.4}>
                   {st.value}
                 </Text>
@@ -78,7 +81,7 @@ export default function WorkoutSummary({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
@@ -88,7 +91,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    backgroundColor: '#050403',
+    backgroundColor: theme.bg,
     borderRadius: 28,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -103,18 +106,18 @@ const styles = StyleSheet.create({
     borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3c361b',
+    backgroundColor: theme.warnFill,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   title: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 28,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,
     marginTop: 8,
   },
-  subtitle: { color: '#98989f', fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', marginBottom: 8 },
+  subtitle: { color: theme.muted, fontSize: 13, lineHeight: 19, fontFamily: 'Inter_400Regular', marginBottom: 8 },
   prRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -122,17 +125,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 99,
-    backgroundColor: '#3c361b',
+    backgroundColor: theme.warnFill,
     borderWidth: 1,
     borderColor: 'transparent',
     marginBottom: 8,
   },
-  prText: { color: '#ffd60a', fontSize: 13, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
+  prText: { color: theme.warn, fontSize: 13, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, width: '100%', marginBottom: 8 },
   stat: {
     flexGrow: 1,
     flexBasis: '45%',
-    backgroundColor: '#2c2c2e',
+    backgroundColor: theme.raised,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -140,8 +143,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  statValue: { color: '#ffffff', fontSize: 26, fontFamily: 'Montserrat_900Black' },
-  statLabel: { color: '#98989f', fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
+  statValue: { color: theme.text, fontSize: 26, fontFamily: 'Montserrat_900Black' },
+  statLabel: { color: theme.muted, fontSize: 10, fontFamily: 'Montserrat_700Bold', letterSpacing: 0.8 },
   btn: { alignSelf: 'stretch', marginTop: 4 },
   btnText: { fontSize: 16, fontFamily: 'Montserrat_800ExtraBold', letterSpacing: 0.6 },
-});
+}));

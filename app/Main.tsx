@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import UndoSnackbar, { type UndoNotice } from './components/accessible/UndoSnackbar';
-import { useA11y } from './accessibility/A11yContext';
+import { useA11y, themed } from './accessibility/A11yContext';
 import SyncPill from './components/accessible/SyncPill';
 import {
   cacheWorkoutDays,
@@ -59,6 +59,7 @@ interface MainProps {
 }
 
 export default function Main({ session }: MainProps) {
+  const styles = useStyles();
   const [fontsLoaded] = useFonts({
     Montserrat_400Regular,
     Montserrat_700Bold,
@@ -71,7 +72,7 @@ export default function Main({ session }: MainProps) {
   const [workoutDays, setWorkoutDays] = useState<WorkoutDay[]>([]);
   const [selectedWorkoutDay, setSelectedWorkoutDay] = useState<WorkoutDay | null>(null);
   const [editingWorkoutDay, setEditingWorkoutDay] = useState<WorkoutDay | null>(null);
-  const { prefs } = useA11y();
+  const { prefs, colors: theme } = useA11y();
   const hc = prefs.highContrast;
 
   // Deleting a day hides it at once; the DB delete runs when the undo snackbar expires.
@@ -163,6 +164,7 @@ export default function Main({ session }: MainProps) {
     if (activeTab === 'home') return 'Your Workouts';
     if (activeTab === 'food') return 'Food';
     if (activeTab === 'history') return 'History';
+    if (activeTab === 'status') return 'Status';
     return 'Account';
   }, [activeTab]);
 
@@ -264,7 +266,7 @@ export default function Main({ session }: MainProps) {
   if (selectedWorkoutDay) {
     return (
       <View style={[styles.safeArea, hc && hcStyles.bg]}>
-        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
+        <StatusBar barStyle={theme.light ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} translucent={false} />
         <AppBackground variant="calm" />
         <WorkoutDetail
           day={selectedWorkoutDay}
@@ -278,7 +280,7 @@ export default function Main({ session }: MainProps) {
   if (screenKey === 'addWorkout') {
     return (
       <View style={[styles.safeArea, hc && hcStyles.bg]}>
-        <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
+        <StatusBar barStyle={theme.light ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} translucent={false} />
         <AppBackground variant="calm" />
         <KeyboardAvoidingView
           style={styles.keyboardAvoidingView}
@@ -300,24 +302,24 @@ export default function Main({ session }: MainProps) {
 
   return (
     <View style={[styles.safeArea, hc && hcStyles.bg]}>
-      <StatusBar barStyle="light-content" backgroundColor={hc ? '#000000' : '#000000'} translucent={false} />
+      <StatusBar barStyle={theme.light ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} translucent={false} />
       <KeyboardAvoidingView
         style={styles.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Everything the floating glass (tab bar, sync button) blurs lives in the target. */}
         <BlurTargetView ref={blurTarget} style={styles.target}>
           <AppBackground />
           <View style={styles.screen}>
             <View style={styles.headerRow}>
               <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel="GymYaki">
                 <View style={[styles.brandMark, hc && hcStyles.brandMark]}>
-                  <Image source={require('../assets/splash-logo.png')} style={styles.brandLogo} accessibilityIgnoresInvertColors />
+                  <Image source={require('../assets/splash-logo.png')} style={styles.logo} accessibilityIgnoresInvertColors />
                 </View>
                 <Text style={[styles.appLabel, hc && hcStyles.appLabel]}>GymYaki</Text>
               </View>
 
               <View style={styles.headerActions}>
+                <SyncButton onSync={handleManualSync} onOpenDetails={() => setShowSyncSheet(true)} />
                 <GlassIconButton
                   icon="person"
                   onPress={() => setActiveTab('account')}
@@ -364,11 +366,6 @@ export default function Main({ session }: MainProps) {
         </BlurTargetView>
 
         <BlurTargetContext.Provider value={blurTarget}>
-          <SyncButton
-            onSync={handleManualSync}
-            onOpenDetails={() => setShowSyncSheet(true)}
-            bottom={TAB_BAR_HEIGHT + TAB_BAR_GAP * 2}
-          />
           <View style={styles.tabBarWrap} pointerEvents="box-none">
             <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
           </View>
@@ -386,8 +383,8 @@ export default function Main({ session }: MainProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#000000' },
+const useStyles = themed(theme => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: theme.bg },
   keyboardAvoidingView: { flex: 1 },
   target: { flex: 1 },
   screen: {
@@ -396,6 +393,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   headerRow: {
+    zIndex: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -408,13 +406,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#192a3d',
+    backgroundColor: theme.accent,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  brandLogo: { width: 26, height: 26 },
+
+  logo: { width: 28, height: 28, tintColor: theme.onAccent },
   appLabel: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 18,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: -0.2,
@@ -424,30 +423,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  hero: { paddingTop: 22, paddingBottom: 14, gap: 6 },
+  hero: { paddingTop: 14, paddingBottom: 12, gap: 3 },
   eyebrow: {
-    color: '#98989f',
+    color: theme.accent,
     fontSize: 11,
     fontFamily: 'Montserrat_800ExtraBold',
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   title: {
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 34,
     lineHeight: 40,
     fontFamily: 'Montserrat_900Black',
-    letterSpacing: -0.8,
+    letterSpacing: -1.4,
     marginBottom: 4,
   },
   content: { flex: 1, minHeight: 0 },
-  tabBarWrap: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: TAB_BAR_GAP,
-  },
-});
+  tabBarWrap: { marginHorizontal: 16, marginBottom: TAB_BAR_GAP, marginTop: 8 },
+}));
 
 // High contrast overrides (highContrastPalette in tokens.ts).
 const hcStyles = StyleSheet.create({
@@ -455,5 +449,5 @@ const hcStyles = StyleSheet.create({
   title: { color: '#ffffff' },
   eyebrow: { color: '#d0d7de' },
   appLabel: { color: '#ffffff' },
-  brandMark: { backgroundColor: '#000000', borderColor: '#79c0ff' },
+  brandMark: { backgroundColor: '#79c0ff', borderColor: '#79c0ff' },
 });

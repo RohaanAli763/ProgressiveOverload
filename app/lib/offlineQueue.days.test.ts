@@ -193,7 +193,7 @@ describe('mergePendingLogs / predictedCommits', () => {
     const server = [{ exercise_id: 'e4', logged_at: '2026-11-28T09:00:00' }];
     const out = predictedCommits(pending, server, {}, name);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ pending: true, exercises: { name: 'Bench' } });
+    expect(out[0]).toMatchObject({ pending: true, exercise_id: 'e1', set_id: 's1', exercises: { name: 'Bench' } });
   });
 });
 

@@ -1,3 +1,4 @@
+import { themed } from '../accessibility/A11yContext';
 import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 import { AppBackground } from './ui/Glass';
@@ -7,6 +8,7 @@ import { AppBackground } from './ui/Glass';
 // whole layer fades away to reveal the app. ~1s; with reduce motion it is a short fade only.
 // It never blocks touches and is hidden from screen readers (purely decorative).
 export default function SplashIntro({ reduceMotion, onDone }: { reduceMotion: boolean; onDone: () => void }) {
+  const styles = useStyles();
   const [layer] = useState(() => new Animated.Value(1));
   const [badge] = useState(() => new Animated.Value(0));
   const [logoScale] = useState(() => new Animated.Value(1));
@@ -73,7 +75,7 @@ export default function SplashIntro({ reduceMotion, onDone }: { reduceMotion: bo
 
 const LOGO = 180; // must match imageWidth of the expo-splash-screen plugin in app.json
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   root: { backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
   center: { width: LOGO, height: LOGO, alignItems: 'center', justifyContent: 'center' },
   badge: {
@@ -81,18 +83,18 @@ const styles = StyleSheet.create({
     width: 136,
     height: 136,
     borderRadius: 44,
-    backgroundColor: '#1a2939',
+    backgroundColor: theme.tint,
     borderWidth: 1,
-    borderColor: '#163d66',
+    borderColor: theme.border,
   },
   logo: { width: LOGO, height: LOGO },
   name: {
     position: 'absolute',
     top: '50%',
     marginTop: 92,
-    color: '#ffffff',
+    color: theme.text,
     fontSize: 30,
     fontFamily: 'Montserrat_900Black',
     letterSpacing: -0.5,
   },
-});
+}));

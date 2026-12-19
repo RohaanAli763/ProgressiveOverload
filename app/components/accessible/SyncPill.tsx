@@ -2,13 +2,15 @@ import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSyncStatus } from '../../services/offlineSync';
-import { useA11y } from '../../accessibility/A11yContext';
-import { fonts, glass, radii } from '../../theme/glass';
+import { useA11y, useTheme, themed } from '../../accessibility/A11yContext';
+import { fonts, radii } from '../../theme/glass';
 
 // Visibility of system status (Norman): shows when the phone is offline or changes are still
 // waiting to sync, so the user trusts that nothing was lost. Hidden when all is synced.
 // Tapping it opens the sync details sheet (when the screen provides `onPress`).
 export default function SyncPill({ onPress }: { onPress?: () => void }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { online, pending, failed } = useSyncStatus();
   const { prefs } = useA11y();
   const hc = prefs.highContrast;
@@ -24,7 +26,7 @@ export default function SyncPill({ onPress }: { onPress?: () => void }) {
           ? `Offline · ${waiting}`
           : 'Offline · saving on this phone';
   const tone = failed > 0 ? 'danger' : online ? 'syncing' : 'offline';
-  const color = { danger: '#ff453a', syncing: '#409cff', offline: '#ff9f0a' }[tone];
+  const color = { danger: theme.danger, syncing: theme.accent, offline: theme.warn }[tone];
 
   return (
     <Pressable
@@ -44,7 +46,7 @@ export default function SyncPill({ onPress }: { onPress?: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(theme => StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -55,10 +57,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
   },
-  offline: { backgroundColor: glass.warnFill },
-  syncing: { backgroundColor: glass.accentFill },
-  danger: { backgroundColor: glass.dangerFill },
-  hc: { backgroundColor: '#000000' },
+  offline: { backgroundColor: theme.warnFill },
+  syncing: { backgroundColor: theme.tint },
+  danger: { backgroundColor: theme.dangerFill },
+  hc: { backgroundColor: theme.bg },
   text: { fontSize: 12, fontFamily: fonts.bold },
   pressed: { opacity: 0.75 },
-});
+}));
