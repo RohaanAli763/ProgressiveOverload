@@ -5,8 +5,10 @@ import { useA11y } from '../accessibility/A11yContext';
 import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
 import { WeightFields } from '../components/food/BodyFields';
 import { Choices, Field, toNumber } from '../components/food/Fields';
+import Gauge from '../components/food/Gauge';
 import { GlassButton, GlassCard, GlassIconButton, GlassPressable, SectionLabel } from '../components/ui/Glass';
 import GoalSetup from './GoalSetup';
+import { calorieStatus, proteinStatus, type Tone } from '../lib/intake';
 import {
   addDays,
   calculateGoals,
@@ -17,6 +19,7 @@ import {
   inRange,
   lastSevenDays,
   LIMITS,
+  maintenanceCalories,
   mealForHour,
   MEALS,
   recentFoods,
@@ -41,6 +44,13 @@ import { colors, fonts, glass, radii, TAB_BAR_GAP, TAB_BAR_HEIGHT, TAB_SCREEN_BO
 // With nothing on the phone yet, how long to wait for the server before showing the start screen.
 const FIRST_LOAD_WAIT_MS = 6000;
 const EMPTY: NutritionData = { entries: [], profile: null };
+const PAST_DAYS_SHOWN = 14;
+const TONE_COLORS: Record<Tone, string> = {
+  under: colors.accent,
+  good: colors.actionBright,
+  warn: colors.warn,
+  over: colors.danger,
+};
 
 type FoodView =
   | { name: 'day' }
@@ -155,26 +165,7 @@ export default function Food({ onFormOpenChange }: { onFormOpenChange: (open: bo
   return (
     <View style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.dateRow}>
-          <GlassIconButton
-            icon="chevron-left"
-            accessibilityLabel="Previous day"
-            disabled={date <= oldest}
-            onPress={() => setPicked(addDays(date, -1))}
-          />
-          <DateLabel text={dayLabel(date, today)} />
-          <GlassIconButton
-            icon="chevron-right"
-            accessibilityLabel="Next day"
-            disabled={date >= today}
-            onPress={() => {
-              const next = addDays(date, 1);
-              setPicked(next >= today ? null : next);
-            }}
-          />
-        </View>
-
-        <Summary entries={dayEntries} profile={profile} />
+        <Intake entries={entries} profile={profile} date={date} today={today} oldest={oldest} onPick={setPicked} />
 
         <GlassButton
           label="Add food"
@@ -232,41 +223,106 @@ function StartCard({ onStart }: { onStart: () => void }) {
   );
 }
 
-function DateLabel({ text }: { text: string }) {
+// Calories and protein for the picked day, with the days before it listed beside the ring.
+function Intake({
+  entries,
+  profile,
+  date,
+  today,
+  oldest,
+  onPick,
+}: {
+  entries: FoodEntry[];
+  profile: NutritionProfile;
+  date: string;
+  today: string;
+  oldest: string;
+  onPick: (date: string | null) => void;
+}) {
   const { colors: palette } = useA11y();
-  return (
-    <Text style={[styles.date, { color: palette.text }]} accessibilityLiveRegion="polite">
-      {text}
-    </Text>
+  const isToday = date === today;
+  const eaten = totals(entries.filter((e) => e.eatenOn === date));
+  const calories = calorieStatus(profile.goal, eaten.calories, profile.calorieGoal, maintenanceCalories(profile), isToday);
+  const protein = proteinStatus(profile.goal, eaten.protein, profile.proteinGoal, isToday);
+  const days = Array.from({ length: PAST_DAYS_SHOWN + 1 }, (_, i) => addDays(today, -i)).filter(
+    (d) => d >= oldest && (d !== today || !isToday)
   );
-}
 
-function Summary({ entries, profile }: { entries: FoodEntry[]; profile: NutritionProfile }) {
-  const { colors: palette } = useA11y();
-  const eaten = totals(entries);
-  const left = profile.calorieGoal - eaten.calories;
   return (
-    <GlassCard style={styles.card}>
-      <View accessible style={styles.summaryBlock}>
-        <Text style={[styles.big, { color: palette.text }]}>{eaten.calories}</Text>
-        <Text style={[styles.detail, { color: palette.muted }]}>
-          of {profile.calorieGoal} kcal · {left >= 0 ? `${left} left` : `${-left} over`}
+    <>
+      <GlassCard style={styles.card}>
+        <View style={styles.intakeRow}>
+          <Gauge
+            size={184}
+            stroke={16}
+            value={eaten.calories}
+            max={profile.calorieGoal}
+            color={TONE_COLORS[calories.tone]}
+            label={`${dayLabel(date, today)}: ${eaten.calories} of ${profile.calorieGoal} calories`}
+          >
+            <Text style={[styles.detail, { color: palette.muted }]} maxFontSizeMultiplier={1.2}>
+              {dayLabel(date, today)}
+            </Text>
+            <Text style={[styles.big, { color: palette.text }]} maxFontSizeMultiplier={1.2}>
+              {eaten.calories}
+            </Text>
+            <Text style={[styles.detail, { color: palette.muted }]} maxFontSizeMultiplier={1.2}>
+              of {profile.calorieGoal} kcal
+            </Text>
+          </Gauge>
+
+          <ScrollView nestedScrollEnabled style={styles.days} contentContainerStyle={styles.daysContent}>
+            {days.map((d) => {
+              const total = totals(entries.filter((e) => e.eatenOn === d));
+              return (
+                <Pressable
+                  key={d}
+                  onPress={() => onPick(d === today ? null : d)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: d === date }}
+                  style={({ pressed }) => [styles.day, d === date && styles.dayOn, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.dayName, { color: d === date ? palette.accent : palette.muted }]}>
+                    {dayLabel(d, today)}
+                  </Text>
+                  <Text style={[styles.dayTotal, { color: palette.text }]}>{total.calories} kcal</Text>
+                  <Text style={[styles.dayName, { color: palette.muted }]}>{total.protein} g protein</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+        <Text style={[styles.message, { color: TONE_COLORS[calories.tone] }]} accessibilityLiveRegion="polite">
+          {calories.message}
         </Text>
-      </View>
-      <Bar value={eaten.calories} max={profile.calorieGoal} color={left >= 0 ? colors.actionBright : colors.warn} />
-      <Text style={[styles.detail, { color: palette.muted }]}>
-        Protein {eaten.protein} of {profile.proteinGoal} g
-      </Text>
-      <Bar value={eaten.protein} max={profile.proteinGoal} color={colors.accent} />
-    </GlassCard>
-  );
-}
+      </GlassCard>
 
-function Bar({ value, max, color }: { value: number; max: number; color: string }) {
-  return (
-    <View style={styles.track} importantForAccessibility="no-hide-descendants">
-      <View style={[styles.fill, { width: `${max > 0 ? Math.min(100, (value / max) * 100) : 0}%`, backgroundColor: color }]} />
-    </View>
+      <GlassCard style={styles.card}>
+        <View style={styles.intakeRow}>
+          <Gauge
+            size={128}
+            stroke={12}
+            value={eaten.protein}
+            max={profile.proteinGoal}
+            color={TONE_COLORS[protein.tone]}
+            label={`${eaten.protein} of ${profile.proteinGoal} grams of protein`}
+          >
+            <Text style={[styles.mid, { color: palette.text }]} maxFontSizeMultiplier={1.2}>
+              {eaten.protein} g
+            </Text>
+            <Text style={[styles.detail, { color: palette.muted }]} maxFontSizeMultiplier={1.2}>
+              of {profile.proteinGoal} g
+            </Text>
+          </Gauge>
+          <View style={styles.proteinCopy}>
+            <Text style={[styles.mealTitle, { color: palette.text }]} accessibilityRole="header">
+              Protein
+            </Text>
+            <Text style={[styles.message, styles.left, { color: TONE_COLORS[protein.tone] }]}>{protein.message}</Text>
+          </View>
+        </View>
+      </GlassCard>
+    </>
   );
 }
 
@@ -519,14 +575,20 @@ const styles = StyleSheet.create({
   startBtn: { marginTop: 8, alignSelf: 'stretch' },
   content: { gap: 14, paddingBottom: TAB_SCREEN_BOTTOM_PADDING },
   flex: { flex: 1 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  date: { flex: 1, textAlign: 'center', fontSize: 16, lineHeight: 22, fontFamily: fonts.extraBold },
   card: { padding: 16, gap: 10 },
-  summaryBlock: { gap: 4 },
-  big: { fontSize: 40, lineHeight: 48, fontFamily: fonts.black },
+  intakeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  days: { flex: 1, maxHeight: 184 },
+  daysContent: { gap: 6 },
+  day: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: radii.sm, backgroundColor: glass.fillSubtle },
+  dayOn: { backgroundColor: glass.accentFill },
+  dayName: { fontSize: 12, lineHeight: 17, fontFamily: fonts.bodyMedium },
+  dayTotal: { fontSize: 14, lineHeight: 20, fontFamily: fonts.bold },
+  message: { fontSize: 14, lineHeight: 21, fontFamily: fonts.bodySemiBold, textAlign: 'center' },
+  left: { textAlign: 'left' },
+  proteinCopy: { flex: 1, gap: 6 },
+  big: { fontSize: 34, lineHeight: 42, fontFamily: fonts.black },
+  mid: { fontSize: 22, lineHeight: 30, fontFamily: fonts.black },
   detail: { fontSize: 13, lineHeight: 19, fontFamily: fonts.body },
-  track: { height: 10, borderRadius: radii.pill, backgroundColor: glass.fillSubtle, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radii.pill },
   section: { marginTop: 8 },
   mealHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   mealTitle: { fontSize: 16, lineHeight: 22, fontFamily: fonts.extraBold },
