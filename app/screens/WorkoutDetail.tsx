@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  AppState,
   BackHandler,
   KeyboardAvoidingView,
   Modal,
@@ -19,6 +20,16 @@ import { MaterialIcons } from '@expo/vector-icons';
 import type { WorkoutDay, MuscleGroup, Exercise, ExerciseSet } from './Home';
 import { deleteSet, getIdMap, getQueue, getSetLogs, saveSet, subscribeIdChanges } from '../services/offlineSync';
 import { applyPending } from '../lib/offlineQueue';
+import {
+  addRestListener,
+  ensureNotificationPermission,
+  getNotificationRest,
+  setAppForeground,
+  stopWorkoutNotification,
+  updateWorkoutNotification,
+  workoutNotificationAvailable,
+} from '../../modules/workout-notification';
+import { buildNotificationState } from '../lib/workoutNotification';
 import SyncPill from '../components/accessible/SyncPill';
 import PrBanner, { type PrNotice } from '../components/PrBanner';
 import OverflowMenu from '../components/accessible/OverflowMenu';
@@ -41,9 +52,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { GlassButton, GlassCard, GlassIconButton, Sheen } from '../components/ui/Glass';
 import { Reveal } from '../components/ui/Reveal';
 import {
+  adjustRest,
   DEFAULT_REST_SEC,
   doneKey,
-  MIN_REST_SEC,
   summarizeSession,
   type DoneSet,
   type SessionSummary,
@@ -63,7 +74,6 @@ import {
 
 const REPS_VALUES = buildValues(REPS_MIN, REPS_MAX, 1);
 const KEEP_AWAKE_TAG = 'gym-mode';
-const MAX_REST_SEC = 600;
 
 // ─── Local Types ──────────────────────────────────────────────────────────────
 
@@ -1282,6 +1292,44 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     };
   }, [session]);
 
+  // Ongoing notification (Android): shows the workout and the rest timer outside the app. The clocks
+  // tick natively; this only sends what changed. It goes away when the summary shows or the screen closes.
+  const notificationState = useMemo(
+    () => buildNotificationState(day, setsMap, doneSets, summary ? null : session, rest, restDuration),
+    [day, setsMap, doneSets, summary, session, rest, restDuration]
+  );
+  useEffect(() => {
+    if (notificationState) updateWorkoutNotification(notificationState);
+    else stopWorkoutNotification();
+  }, [notificationState]);
+  useEffect(() => () => stopWorkoutNotification(), []);
+
+  // The notification needs to know if the app is in view (a rest-over alert is only for when it is
+  // not). Coming back, take the rest as the notification has it, in case a button was pressed.
+  useEffect(() => {
+    if (!session) return;
+    setAppForeground(AppState.currentState === 'active');
+    const sub = AppState.addEventListener('change', (next) => {
+      setAppForeground(next === 'active');
+      if (next !== 'active') return;
+      const fromNotification = getNotificationRest();
+      if (!fromNotification) return;
+      setRest(fromNotification.endAt === null ? null : { endAt: fromNotification.endAt, total: fromNotification.total });
+      setRestDuration(fromNotification.restDuration);
+    });
+    return () => sub.remove();
+  }, [session]);
+
+  // -15 / +15 / Skip pressed in the notification.
+  useEffect(
+    () =>
+      addRestListener((change) => {
+        setRest(change.endAt === null ? null : { endAt: change.endAt, total: change.total });
+        setRestDuration(change.restDuration);
+      }),
+    []
+  );
+
   // Derive modal display values from the current editing target
   const editingSet = editing ? setsMap[editing.exId]?.[editing.setIdx] : null;
 
@@ -1475,6 +1523,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   };
 
   const handleStartWorkout = () => {
+    void ensureNotificationPermission(); // Android 13+ asks; the workout starts either way
     setSession({ startedAt: Date.now() });
     setDoneSets({});
     setPrCount(0);
@@ -1524,12 +1573,15 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   };
 
   const handleRestAdjust = (deltaSec: number) => {
-    const now = Date.now();
-    setRest((r) => r && { endAt: Math.max(now + 1000, r.endAt + deltaSec * 1000), total: Math.max(1, r.total + deltaSec) });
-    setRestDuration((d) => Math.min(MAX_REST_SEC, Math.max(MIN_REST_SEC, d + deltaSec)));
+    if (!rest) return;
+    const next = adjustRest(rest, restDuration, deltaSec, Date.now());
+    setRest(next.rest);
+    setRestDuration(next.restDuration);
   };
 
   const handleRestFinished = () => {
+    // The rest ended while the app was away: the notification already buzzed, don't do it twice on return.
+    if (workoutNotificationAvailable && rest && Date.now() - rest.endAt > 2000) return;
     triggerHaptic('restDone');
     AccessibilityInfo.announceForAccessibility('Rest over. Next set.');
     if (prefs.audioCues) speak('Rest over. Next set.');

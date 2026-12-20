@@ -1,0 +1,11 @@
+expo.modules.workoutnotification
+drawable ic_stat_workout
+id elapsed
+id exercise_list
+id rest_label
+id rest_row
+id rest_timer
+id subtitle
+id title
+layout notification_workout_big
+layout notification_workout_small

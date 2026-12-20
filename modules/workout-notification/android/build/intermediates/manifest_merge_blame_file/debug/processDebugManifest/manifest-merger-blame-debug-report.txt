@@ -1,0 +1,46 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="expo.modules.workoutnotification" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+6
+7    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+7-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:2:3-75
+7-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:2:20-72
+8    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+8-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:3:3-75
+8-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:3:20-72
+9    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+9-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:4:3-87
+9-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:4:20-84
+10    <uses-permission android:name="android.permission.VIBRATE" />
+10-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:5:3-64
+10-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:5:20-61
+11    <uses-permission android:name="android.permission.WAKE_LOCK" />
+11-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:6:3-66
+11-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:6:20-63
+12
+13    <application>
+13-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:8:3-19:17
+14
+15        <!-- stopWithTask: swiping the app away removes the notification (the workout is not saved anywhere). -->
+16        <service
+16-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:10:5-18:15
+17            android:name="expo.modules.workoutnotification.WorkoutService"
+17-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:11:7-37
+18            android:exported="false"
+18-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:12:7-31
+19            android:foregroundServiceType="specialUse"
+19-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:13:7-49
+20            android:stopWithTask="true" >
+20-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:14:7-34
+21            <property
+21-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:15:7-17:61
+22                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+22-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:16:9-68
+23                android:value="Workout timer with rest countdown" />
+23-->/home/RohaanAli763/Projects/ProgressiveOverload/modules/workout-notification/android/src/main/AndroidManifest.xml:17:9-58
+24        </service>
+25    </application>
+26
+27</manifest>
