@@ -1,4 +1,5 @@
 import {
+  adjustRest,
   doneKey,
   formatClock,
   formatThousands,
@@ -94,5 +95,28 @@ describe('formatThousands', () => {
 describe('doneKey', () => {
   it('combines exercise and set number', () => {
     expect(doneKey('ex1', 3)).toBe('ex1:3');
+  });
+});
+
+describe('adjustRest', () => {
+  const rest = { endAt: 100_000, total: 90 };
+
+  it('moves the countdown and the total together', () => {
+    const next = adjustRest(rest, 90, 15, 50_000);
+    expect(next.rest).toEqual({ endAt: 115_000, total: 105 });
+    expect(next.restDuration).toBe(105);
+  });
+
+  it('never ends the rest sooner than one second from now', () => {
+    expect(adjustRest(rest, 90, -15, 99_000).rest.endAt).toBe(100_000);
+    expect(adjustRest(rest, 90, -15, 99_500).rest.endAt).toBe(100_500);
+  });
+
+  it('keeps the total and the remembered rest within limits', () => {
+    expect(adjustRest({ endAt: 100_000, total: 10 }, 15, -15, 0)).toEqual({
+      rest: { endAt: 85_000, total: 1 },
+      restDuration: 15,
+    });
+    expect(adjustRest(rest, 600, 15, 0).restDuration).toBe(600);
   });
 });

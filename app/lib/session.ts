@@ -3,6 +3,7 @@
 export const DEFAULT_REST_SEC = 90;
 export const REST_ADJUST_SEC = 15;
 export const MIN_REST_SEC = 15;
+export const MAX_REST_SEC = 600;
 
 // A set ticked off during the workout. `before*` are the set's values before this workout
 // (null for a set added today), used to count sets that beat last time.
@@ -51,6 +52,22 @@ export function summarizeSession(done: DoneSet[], startedAt: number, endedAt: nu
 // Seconds left until `endAt` (ms timestamp), rounded up so the display shows 1 until it really ends.
 export function remainingSec(endAt: number, now: number): number {
   return Math.max(0, Math.ceil((endAt - now) / 1000));
+}
+
+// +/- on a running rest: the countdown moves by `deltaSec` (never below 1 s from now) and the
+// remembered default rest is clamped. The Android notification module repeats these rules in Kotlin
+// (WorkoutService.adjustRest), so keep them in step.
+export type Rest = { endAt: number; total: number };
+export function adjustRest(
+  rest: Rest,
+  restDuration: number,
+  deltaSec: number,
+  now: number
+): { rest: Rest; restDuration: number } {
+  return {
+    rest: { endAt: Math.max(now + 1000, rest.endAt + deltaSec * 1000), total: Math.max(1, rest.total + deltaSec) },
+    restDuration: Math.min(MAX_REST_SEC, Math.max(MIN_REST_SEC, restDuration + deltaSec)),
+  };
 }
 
 // "1:30", "12:05", "1:02:09"

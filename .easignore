@@ -1,6 +1,7 @@
 # EAS uses this file instead of .gitignore, so the .gitignore entries are copied below.
 
 # not needed to build the app
+.git
 design/
 scripts/
 docs/
