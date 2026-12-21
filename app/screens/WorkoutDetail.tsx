@@ -1522,8 +1522,10 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     }
   };
 
-  const handleStartWorkout = () => {
-    void ensureNotificationPermission(); // Android 13+ asks; the workout starts either way
+  const handleStartWorkout = async () => {
+    // Android 13+ asks first (once). Waiting for the answer matters: a notification posted before
+    // the permission is granted is dropped and not shown again. The workout starts either way.
+    await ensureNotificationPermission();
     setSession({ startedAt: Date.now() });
     setDoneSets({});
     setPrCount(0);
