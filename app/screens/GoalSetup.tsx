@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useA11y } from '../accessibility/A11yContext';
-import { HeightFields, WeightFields } from '../components/food/BodyFields';
-import { Choices, Field, toNumber } from '../components/food/Fields';
+import NumberWheel from '../components/accessible/NumberWheel';
+import VoiceButton from '../components/accessible/VoiceButton';
+import { BODY_UNITS, HeightFields, WeightFields, type BodyUnits } from '../components/food/BodyFields';
+import { Choices } from '../components/food/Fields';
 import { GlassButton, GlassCard } from '../components/ui/Glass';
 import LightRing from '../components/ui/LightRing';
 import Popup from '../components/ui/Popup';
+import { BODY_VOICE_HELP, BODY_VOICE_WORDS, parseBodyVoice, type BodyVoiceCommand } from '../lib/bodyVoice';
 import {
   ACTIVITIES,
   ADULT_AGE,
@@ -21,12 +24,14 @@ import {
   type NutritionProfile,
   type Sex,
 } from '../lib/nutrition';
+import { buildValues } from '../lib/wheel';
 import { fonts, TAB_SCREEN_BOTTOM_PADDING } from '../theme/glass';
 
 const SEXES = [
   { key: 'male', label: 'Male' },
   { key: 'female', label: 'Female' },
 ] as const;
+const AGE_VALUES = buildValues(...LIMITS.age, 1);
 
 // The goal calculator: Calculate opens a popup with the daily goal.
 export default function GoalSetup({
@@ -38,11 +43,12 @@ export default function GoalSetup({
   onSave: (profile: NutritionProfile) => void;
   onCancel: () => void;
 }) {
-  const { colors: palette } = useA11y();
+  const { colors: palette, prefs } = useA11y();
   const [sex, setSex] = useState<Sex>(profile?.sex ?? 'male');
-  const [age, setAge] = useState(profile ? String(ageFrom(profile.birthYear)) : '');
-  const [height, setHeight] = useState(profile ? String(profile.heightCm) : '');
-  const [weight, setWeight] = useState(profile ? String(profile.weightKg) : '');
+  const [units, setUnits] = useState<BodyUnits>('metric');
+  const [age, setAge] = useState<number | null>(profile ? ageFrom(profile.birthYear) : null);
+  const [height, setHeight] = useState<number | null>(profile?.heightCm ?? null);
+  const [weight, setWeight] = useState<number | null>(profile?.weightKg ?? null);
   const [activity, setActivity] = useState<Activity>(profile?.activity ?? 'moderate');
   const [goal, setGoal] = useState<GoalKind>(profile?.goal ?? 'maintain');
   const [showGoal, setShowGoal] = useState(false);
@@ -58,16 +64,16 @@ export default function GoalSetup({
     return () => clearTimeout(timer);
   }, [calculating]);
 
-  const years = Math.round(toNumber(age));
-  const minor = inRange(years, LIMITS.age) && years < ADULT_AGE;
+  const minor = age !== null && inRange(age, LIMITS.age) && age < ADULT_AGE;
   const valid =
-    inRange(years, LIMITS.age) && inRange(toNumber(height), LIMITS.heightCm) && inRange(toNumber(weight), LIMITS.weightKg);
+    age !== null && height !== null && weight !== null &&
+    inRange(age, LIMITS.age) && inRange(height, LIMITS.heightCm) && inRange(weight, LIMITS.weightKg);
   const stats: BodyStats | null = valid
     ? {
         sex,
-        birthYear: new Date().getFullYear() - years,
-        heightCm: toNumber(height),
-        weightKg: toNumber(weight),
+        birthYear: new Date().getFullYear() - age,
+        heightCm: height,
+        weightKg: weight,
         activity,
         goal: minor && goal === 'lose' ? 'maintain' : goal,
       }
@@ -97,22 +103,54 @@ export default function GoalSetup({
     onSave({ ...stats, calorieGoal: calculated.calories, proteinGoal: calculated.protein });
   };
 
+  const handleVoice = (command: BodyVoiceCommand) => {
+    if (command.kind === 'unknown') return BODY_VOICE_HELP;
+    const reply = [];
+    if (command.age !== undefined) {
+      setAge(command.age);
+      reply.push(`${command.age} years old`);
+    }
+    if (command.weightKg !== undefined) {
+      setWeight(command.weightKg);
+      reply.push(`${command.weightKg} kilograms`);
+    }
+    if (command.heightCm !== undefined) {
+      setHeight(command.heightCm);
+      reply.push(`${command.heightCm} centimeters`);
+    }
+    return reply.join(', ');
+  };
+
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
       contentContainerStyle={styles.content}
     >
+      <Choices label="Sex" options={SEXES} value={sex} onChange={setSex} split />
+      <Choices label="Units" options={BODY_UNITS} value={units} onChange={setUnits} split />
       <View style={styles.actions}>
-        <View style={styles.flex}>
-          <Field label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
-        </View>
-        <View style={styles.sex}>
-          <Choices label="Sex" options={SEXES} value={sex} onChange={setSex} split />
-        </View>
+        <NumberWheel
+          compact
+          base={AGE_VALUES}
+          value={age ?? 25}
+          isUnset={age === null}
+          onChange={setAge}
+          label="Age"
+          unit="years"
+          spokenUnit="years old"
+          integer
+          typedMax={LIMITS.age[1]}
+        />
+        <WeightFields kg={weight} onChange={setWeight} units={units} />
       </View>
-      <WeightFields kg={weight} onChange={setWeight} />
-      <HeightFields cm={height} onChange={setHeight} />
+      <HeightFields cm={height} onChange={setHeight} units={units} />
+      <Text style={[styles.help, { color: palette.muted }]}>Scroll, tap a number or use − / +. Long-press to type.</Text>
+      {prefs.voiceInput && (
+        <VoiceButton parse={parseBodyVoice} help={BODY_VOICE_HELP} contextualStrings={BODY_VOICE_WORDS}
+          onCommand={handleVoice} highContrast={prefs.highContrast} />
+      )}
       <Choices label="Activity, including your workouts" options={ACTIVITIES} value={activity} onChange={setActivity} column />
       <Choices
         label="Goal"
@@ -166,5 +204,4 @@ const styles = StyleSheet.create({
   help: { fontSize: 13, lineHeight: 19, fontFamily: fonts.body },
   actions: { flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
-  sex: { flex: 1.6 },
 });

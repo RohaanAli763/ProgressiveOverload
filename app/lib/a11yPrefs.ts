@@ -10,7 +10,7 @@ export type A11yPrefs = {
   reduceMotion: boolean; // vestibular disorders
   leftHanded: boolean; // main buttons (Save, Skip) move to the left thumb
   haptics: boolean; // feedback without looking at the screen
-  voiceInput: boolean; // log sets hands-free (sweaty/chalky hands, motor impairment)
+  voiceInput: boolean; // enter workout and nutrition amounts hands-free
   audioCues: boolean; // spoken rest timer alerts
   shakeUndo: boolean; // shake the phone to undo the last action (needs no precise tap)
   weightStep: WeightStep; // kg per notch on the weight wheel

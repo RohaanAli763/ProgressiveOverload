@@ -29,7 +29,7 @@ import {
   updateWorkoutNotification,
   workoutNotificationAvailable,
 } from '../../modules/workout-notification';
-import { buildNotificationState } from '../lib/workoutNotification';
+import { buildNotificationPalette, buildNotificationState } from '../lib/workoutNotification';
 import SyncPill from '../components/accessible/SyncPill';
 import PrBanner, { type PrNotice } from '../components/PrBanner';
 import OverflowMenu from '../components/accessible/OverflowMenu';
@@ -42,7 +42,7 @@ import { setLabel } from '../lib/a11yLabels';
 import { applyToBest, bestsByExercise, detectPR, type Best, type SetLog } from '../lib/progress';
 import NumberWheel from '../components/accessible/NumberWheel';
 import VoiceButton from '../components/accessible/VoiceButton';
-import { VOICE_HELP, type VoiceCommand } from '../lib/voiceCommand';
+import { parseVoiceCommand, VOICE_HELP, type VoiceCommand } from '../lib/voiceCommand';
 import RestTimer from '../components/accessible/RestTimer';
 import ElapsedClock from '../components/accessible/ElapsedClock';
 import WorkoutSummary from '../components/WorkoutSummary';
@@ -742,7 +742,9 @@ function EditSetModal({
 
           <Text style={[modalS.hint, hc && modalHC.muted]}>Scroll, tap a number or use − / +. Long-press to type.</Text>
 
-          {prefs.voiceInput && <VoiceButton onCommand={handleVoice} highContrast={hc} />}
+          {prefs.voiceInput && (
+            <VoiceButton parse={parseVoiceCommand} help={VOICE_HELP} onCommand={handleVoice} highContrast={hc} />
+          )}
 
           {/* Actions: in the thumb zone, Save is the biggest target */}
           <View style={[modalS.actions, prefs.leftHanded && modalS.actionsReversed]}>
@@ -1313,16 +1315,19 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     };
   }, [session]);
 
-  // Ongoing notification (Android): shows the workout and the rest timer outside the app. The clocks
+  // The notification shows the workout and the rest timer outside the app. The clocks
   // tick natively; this only sends what changed. It goes away when the summary shows or the screen closes.
   const notificationState = useMemo(
     () => buildNotificationState(day, setsMap, doneSets, summary ? null : session, rest, restDuration),
     [day, setsMap, doneSets, summary, session, rest, restDuration]
   );
   useEffect(() => {
-    if (notificationState) updateWorkoutNotification(notificationState);
+    if (notificationState) updateWorkoutNotification({
+      ...notificationState,
+      palette: buildNotificationPalette(theme),
+    });
     else stopWorkoutNotification();
-  }, [notificationState]);
+  }, [notificationState, theme]);
   useEffect(() => () => stopWorkoutNotification(), []);
 
   // The notification needs to know if the app is in view (a rest-over alert is only for when it is

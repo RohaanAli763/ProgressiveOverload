@@ -6,8 +6,6 @@ import { useA11y } from '../../accessibility/A11yContext';
 import { fonts, radii } from '../../theme/glass';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 
-export const toNumber = (text: string) => (text.trim() === '' ? NaN : Number(text.trim().replace(',', '.')));
-
 export function Field({ label, ...input }: { label: string } & TextInputProps) {
   const { prefs, colors: palette } = useA11y();
   return (
@@ -19,29 +17,6 @@ export function Field({ label, ...input }: { label: string } & TextInputProps) {
         style={[styles.input, { color: palette.text, backgroundColor: palette.raised }, prefs.highContrast && styles.hc]}
         {...input}
       />
-    </View>
-  );
-}
-
-// One box holding the same value in several units, split by lines.
-export function SplitField({ label, parts }: { label: string; parts: ({ unit: string } & TextInputProps)[] }) {
-  const { prefs, colors: palette } = useA11y();
-  return (
-    <View style={styles.field}>
-      <Text style={[styles.label, { color: palette.muted }]}>{label}</Text>
-      <View style={[styles.box, { backgroundColor: palette.raised }, prefs.highContrast && styles.hc]}>
-        {parts.map(({ unit, ...input }, i) => (
-          <View key={unit} style={[styles.part, i > 0 && [styles.divider, { borderLeftColor: palette.muted }]]}>
-            <TextInput
-              accessibilityLabel={`${label} in ${unit}`}
-              placeholderTextColor={palette.placeholder}
-              style={[styles.partInput, { color: palette.text }]}
-              {...input}
-            />
-            <Text style={[styles.unit, { color: palette.muted }]}>{unit}</Text>
-          </View>
-        ))}
-      </View>
     </View>
   );
 }
@@ -120,23 +95,6 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.md,
     overflow: 'hidden',
-  },
-  part: { flex: 1, justifyContent: 'center' },
-  // Padded the same on both sides so the number stays centred beside its unit.
-  partInput: {
-    minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: 28,
-    textAlign: 'center',
-    fontSize: 16,
-    fontFamily: fonts.bodyMedium,
-  },
-  unit: {
-    position: 'absolute',
-    right: 10,
-    pointerEvents: 'none',
-    fontSize: 12,
-    lineHeight: 17,
-    fontFamily: fonts.bodyMedium,
   },
   divider: { borderLeftWidth: 1 },
   segment: { flex: 1, paddingHorizontal: 4, borderRadius: 0, borderWidth: 0 },

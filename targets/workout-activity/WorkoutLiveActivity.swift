@@ -3,16 +3,30 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-private let accent = Color(red: 0.77, green: 1.0, blue: 0.2)
+private let defaultPalette = WorkoutAttributes.Palette(
+  surface: 0x151A21, text: 0xF5F8FC, muted: 0xABB7C7, accent: 0xC1FC57, islandAccent: 0xC1FC57
+)
+
+private extension Color {
+  init(rgb: UInt32) {
+    self.init(
+      red: Double((rgb >> 16) & 0xff) / 255,
+      green: Double((rgb >> 8) & 0xff) / 255,
+      blue: Double(rgb & 0xff) / 255
+    )
+  }
+}
 
 struct WorkoutLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: WorkoutAttributes.self) { context in
-      LockScreenView(title: context.attributes.title, state: context.state)
-        .activityBackgroundTint(Color.black.opacity(0.85))
-        .activitySystemActionForegroundColor(accent)
+      let palette = context.state.palette ?? defaultPalette
+      LockScreenView(title: context.attributes.title, state: context.state, palette: palette)
+        .activityBackgroundTint(Color(rgb: palette.surface))
+        .activitySystemActionForegroundColor(Color(rgb: palette.accent))
     } dynamicIsland: { context in
       let state = context.state
+      let accent = Color(rgb: (state.palette ?? defaultPalette).islandAccent)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           Label(context.attributes.title, systemImage: "dumbbell.fill")
@@ -22,6 +36,8 @@ struct WorkoutLiveActivity: Widget {
         DynamicIslandExpandedRegion(.trailing) {
           Text(state.startedAt, style: .timer)
             .font(.caption.monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .frame(maxWidth: 64, alignment: .trailing)
         }
         DynamicIslandExpandedRegion(.center) {
@@ -32,10 +48,10 @@ struct WorkoutLiveActivity: Widget {
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(spacing: 8) {
+          VStack(spacing: 4) {
             if let end = state.restEndAt {
-              RestRow(end: end, total: state.restTotal)
-              RestButtons()
+              RestRow(end: end, total: state.restTotal, accent: accent)
+              RestButtons(accent: accent)
             } else if let next = state.next {
               Text("Next: \(next) · \(state.doneSets)/\(state.totalSets) sets")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -48,9 +64,9 @@ struct WorkoutLiveActivity: Widget {
       } compactLeading: {
         Image(systemName: "dumbbell.fill").foregroundStyle(accent)
       } compactTrailing: {
-        ClockText(state: state).frame(maxWidth: 48)
+        ClockText(state: state, accent: accent).frame(maxWidth: 48)
       } minimal: {
-        ClockText(state: state)
+        ClockText(state: state, accent: accent)
       }
       .keylineTint(accent)
     }
@@ -60,39 +76,53 @@ struct WorkoutLiveActivity: Widget {
 // Rest countdown while resting, otherwise the elapsed workout time. Both tick on their own.
 private struct ClockText: View {
   let state: WorkoutAttributes.ContentState
+  let accent: Color
 
   var body: some View {
-    if let end = state.restEndAt {
-      Text(timerInterval: min(Date(), end)...end, countsDown: true)
-        .monospacedDigit().foregroundStyle(accent)
-    } else {
-      Text(state.startedAt, style: .timer).monospacedDigit()
+    Group {
+      if let end = state.restEndAt {
+        Text(timerInterval: min(Date(), end)...end, countsDown: true)
+          .font(.caption.monospacedDigit())
+          .foregroundStyle(accent)
+      } else {
+        Text(state.startedAt, style: .timer).monospacedDigit()
+      }
     }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
   }
 }
 
 private struct RestRow: View {
   let end: Date
   let total: Int
+  let accent: Color
 
   var body: some View {
     let start = end.addingTimeInterval(-Double(max(total, 1)))
-    VStack(spacing: 4) {
-      HStack {
-        Text("Rest").font(.caption.bold()).foregroundStyle(accent)
-        Spacer()
-        Text(timerInterval: min(Date(), end)...end, countsDown: true)
-          .font(.title3.bold().monospacedDigit())
-          .multilineTextAlignment(.trailing)
-      }
-      ProgressView(timerInterval: min(start, end)...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+    HStack(spacing: 8) {
+      Text("Rest")
+        .font(.caption.bold())
+        .foregroundStyle(accent)
+        .lineLimit(1)
+      ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+        .progressViewStyle(.linear)
         .tint(accent)
+        .accessibilityHidden(true)
+      Text(timerInterval: min(Date(), end)...end, countsDown: true)
+        .font(.subheadline.bold().monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .multilineTextAlignment(.trailing)
+        .frame(width: 60, alignment: .trailing)
     }
   }
 }
 
 // -15 / +15 / Skip: buttons on the Live Activity need iOS 17. On 16 the countdown still shows.
 private struct RestButtons: View {
+  let accent: Color
+
   var body: some View {
     if #available(iOS 17.0, *) {
       HStack(spacing: 8) {
@@ -102,6 +132,8 @@ private struct RestButtons: View {
       }
       .font(.footnote.bold())
       .buttonStyle(.bordered)
+      .controlSize(.small)
+      .lineLimit(1)
       .tint(accent)
     }
   }
@@ -110,30 +142,33 @@ private struct RestButtons: View {
 private struct LockScreenView: View {
   let title: String
   let state: WorkoutAttributes.ContentState
+  let palette: WorkoutAttributes.Palette
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    let accent = Color(rgb: palette.accent)
+    VStack(alignment: .leading, spacing: state.restEndAt == nil ? 8 : 4) {
       HStack {
         Label(title, systemImage: "dumbbell.fill")
           .font(.subheadline.bold()).foregroundStyle(accent).lineLimit(1)
         Spacer()
         Text(state.startedAt, style: .timer)
-          .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+          .font(.subheadline.monospacedDigit())
+          .foregroundStyle(Color(rgb: palette.muted))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
           .frame(maxWidth: 70, alignment: .trailing)
       }
-      if let current = state.current {
-        Text(current).font(.headline).lineLimit(1)
-        Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-      } else {
-        Text("All sets done").font(.headline)
-        Text("\(state.doneSets)/\(state.totalSets) sets").font(.caption).foregroundStyle(.secondary)
-      }
+      Text(state.current ?? "All sets done").font(.headline).lineLimit(1)
       if let end = state.restEndAt {
-        RestRow(end: end, total: state.restTotal)
-        RestButtons()
+        RestRow(end: end, total: state.restTotal, accent: accent)
+        RestButtons(accent: accent)
+      } else {
+        Text(subtitle).font(.caption).foregroundStyle(Color(rgb: palette.muted)).lineLimit(1)
       }
     }
-    .padding(14)
+    .foregroundStyle(Color(rgb: palette.text))
+    .padding(.horizontal, 14)
+    .padding(.vertical, state.restEndAt == nil ? 14 : 10)
   }
 
   private var subtitle: String {

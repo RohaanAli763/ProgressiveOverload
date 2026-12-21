@@ -1,6 +1,27 @@
-import { buildNotificationState, exerciseLines } from './workoutNotification';
+import { buildNotificationPalette, buildNotificationState, exerciseLines } from './workoutNotification';
 import { doneKey, type DoneSet } from './session';
 import type { WorkoutDay } from '../screens/Home';
+import { highContrastPalette, themes } from '../theme/tokens';
+
+describe('buildNotificationPalette', () => {
+  it('uses Apex on the lock screen and a lighter Apex accent on the Dynamic Island', () => {
+    expect(buildNotificationPalette(themes.apex)).toEqual({
+      surface: 0xffffff,
+      text: 0x171922,
+      muted: 0x525969,
+      accent: 0xc21433,
+      islandAccent: 0xffa4ae,
+    });
+  });
+
+  it.each([
+    ['Volt', themes.volt, 0xc1fc57],
+    ['Dusk', themes.dusk, 0xffab8f],
+    ['high contrast', highContrastPalette, 0x79c0ff],
+  ] as const)('preserves the %s accent on both surfaces', (_, theme, accent) => {
+    expect(buildNotificationPalette(theme)).toMatchObject({ accent, islandAccent: accent });
+  });
+});
 
 const ex = (id: string, name: string) => ({ id, name, prescription: '' });
 const day: WorkoutDay = {

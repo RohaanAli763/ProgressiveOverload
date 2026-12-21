@@ -33,6 +33,8 @@ export default function NumberWheel({
   spokenUnit,
   integer = false,
   typedMax,
+  isUnset = false,
+  compact = false,
 }: {
   base: number[]; // the step grid, e.g. 0..300 by 2.5
   value: number;
@@ -42,6 +44,8 @@ export default function NumberWheel({
   spokenUnit: string; // "kilograms", read by TalkBack
   integer?: boolean;
   typedMax: number;
+  isUnset?: boolean;
+  compact?: boolean;
 }) {
   const styles = useStyles();
   // Off-grid values (an old 81 kg, a typed 301, a spoken 81) join the list instead of being rounded
@@ -77,13 +81,13 @@ export default function NumberWheel({
   };
 
   const select = (v: number) => {
-    if (v === value) return;
+    if (v === value && !isUnset) return;
     triggerHaptic('tick');
     onChange(v);
   };
 
   const startTyping = () => {
-    setDraft(formatValue(value));
+    setDraft(isUnset ? '' : formatValue(value));
     setTyping(true);
   };
 
@@ -93,7 +97,8 @@ export default function NumberWheel({
     setTyping(false);
   };
 
-  const spoken = `${formatValue(value)} ${spokenUnit}`;
+  const spoken = isUnset ? 'Not entered' : `${formatValue(value)} ${spokenUnit}`;
+  const pad = compact ? ITEM_H : PAD;
 
   return (
     <View style={styles.root}>
@@ -116,10 +121,10 @@ export default function NumberWheel({
           else if (name === 'decrement') select(stepValue(values, value, -1));
           else if (name === 'longpress') startTyping();
         }}
-        style={[styles.wheel, hc && hcStyles.wheel]}
+        style={[styles.wheel, { height: ITEM_H + 2 * pad }, hc && hcStyles.wheel]}
       >
         {/* The selected row sits in a glass lens */}
-        <View pointerEvents="none" style={[styles.band, hc && hcStyles.band]} />
+        <View pointerEvents="none" style={[styles.band, { top: pad }, hc && hcStyles.band]} />
         <ScrollView
           ref={scrollRef}
           showsVerticalScrollIndicator={false}
@@ -128,7 +133,7 @@ export default function NumberWheel({
           decelerationRate="fast"
           scrollEventThrottle={16}
           onScroll={onScroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={{ paddingVertical: pad }}
           onContentSizeChange={() => {
             // First layout: start on the current value.
             const target = nearestIndex(values, value);
@@ -154,7 +159,7 @@ export default function NumberWheel({
                     selected && hc && hcStyles.selected,
                   ]}
                 >
-                  {formatValue(v)}
+                  {selected && isUnset ? '—' : formatValue(v)}
                 </Text>
               </Pressable>
             );
@@ -167,18 +172,18 @@ export default function NumberWheel({
             <LinearGradient
               pointerEvents="none"
               colors={[theme.bg + '38', theme.bg + '00']}
-              style={[styles.fade, { top: 0 }]}
+              style={[styles.fade, { top: 0, height: pad * 0.9 }]}
             />
             <LinearGradient
               pointerEvents="none"
               colors={[theme.bg + '00', theme.bg + '38']}
-              style={[styles.fade, { bottom: 0 }]}
+              style={[styles.fade, { bottom: 0, height: pad * 0.9 }]}
             />
           </>
         )}
 
         {typing && (
-          <View style={styles.typeOverlay}>
+          <View style={[styles.typeOverlay, { top: pad }]}>
             <TextInput
               style={styles.typeInput}
               value={draft}
@@ -210,7 +215,6 @@ const useStyles = themed(theme => StyleSheet.create({
     textAlign: 'center',
   },
   wheel: {
-    height: ITEM_H * VISIBLE,
     borderRadius: 24,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -221,15 +225,13 @@ const useStyles = themed(theme => StyleSheet.create({
     position: 'absolute',
     left: 6,
     right: 6,
-    top: PAD,
     height: ITEM_H,
     borderRadius: 16,
     backgroundColor: theme.tint,
     borderWidth: 1,
     borderColor: theme.accent,
   },
-  fade: { position: 'absolute', left: 0, right: 0, height: PAD * 0.9 },
-  content: { paddingVertical: PAD },
+  fade: { position: 'absolute', left: 0, right: 0 },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
   itemText: { color: theme.muted, fontSize: 18, fontFamily: 'Montserrat_700Bold' },
   itemTextSelected: { color: theme.text, fontSize: 28, fontFamily: 'Montserrat_900Black' },
@@ -237,7 +239,6 @@ const useStyles = themed(theme => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: PAD,
     height: ITEM_H,
     paddingHorizontal: 8,
     justifyContent: 'center',

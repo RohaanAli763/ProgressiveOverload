@@ -26,13 +26,13 @@ const TOGGLES: { key: BoolKey; icon: React.ComponentProps<typeof MaterialIcons>[
     key: 'voiceInput',
     icon: 'mic',
     title: 'Voice input',
-    detail: 'Adds a mic to the weight and reps panel. Say "80 by 8", or "80 by 8 save" to log it hands-free.',
+    detail: 'Adds a mic to workout entry, food entry and nutrition setup. Say "80 by 8" for a set, "350 calories" for food or "70 kilograms" in setup.',
   },
   {
     key: 'haptics',
     icon: 'vibration',
     title: 'Vibration',
-    detail: 'Ticks on the number wheels, a buzz when a set saves and when rest ends.',
+    detail: 'Ticks on the number wheels, a buzz when a set or food entry saves, and pulses when rest ends.',
   },
   {
     key: 'audioCues',

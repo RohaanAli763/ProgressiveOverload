@@ -1,9 +1,17 @@
-// Pure helpers for the ongoing workout notification (Android): what it shows, built from the
+// Pure helpers for the native workout notification: what it shows, built from the
 // running workout. The native side only displays this state and ticks the clocks by itself.
 import type { WorkoutDay } from '../screens/Home';
+import type { Palette } from '../theme/tokens';
 import { doneKey, type DoneSet, type Rest } from './session';
 
 export type NotificationExercise = { name: string; done: number; total: number };
+type NotificationPalette = {
+  surface: number;
+  text: number;
+  muted: number;
+  accent: number;
+  islandAccent: number;
+};
 
 export type WorkoutNotificationState = {
   title: string; // routine name
@@ -14,7 +22,20 @@ export type WorkoutNotificationState = {
   totalSets: number;
   rest: Rest | null;
   restDuration: number; // seconds, the native +/- clamps against it
+  palette?: NotificationPalette;
 };
+
+export function buildNotificationPalette(theme: Palette): NotificationPalette {
+  const rgb = (hex: string) => Number.parseInt(hex.slice(1), 16);
+  return {
+    surface: rgb(theme.surface),
+    text: rgb(theme.text),
+    muted: rgb(theme.muted),
+    accent: rgb(theme.accent),
+    // The Dynamic Island has a system-owned black background, even with Apex selected.
+    islandAccent: rgb(theme.light ? theme.activity[1] : theme.accent),
+  };
+}
 
 type SetLike = { setNumber: number };
 
