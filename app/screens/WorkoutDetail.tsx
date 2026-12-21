@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -34,6 +34,9 @@ import SyncPill from '../components/accessible/SyncPill';
 import PrBanner, { type PrNotice } from '../components/PrBanner';
 import OverflowMenu from '../components/accessible/OverflowMenu';
 import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
+import Toast from '../components/accessible/Toast';
+import { createUndoStack } from '../lib/undoStack';
+import { announceUndo, useShakeUndo } from '../input/useShakeUndo';
 import ExerciseProgress from '../components/ExerciseProgress';
 import { setLabel } from '../lib/a11yLabels';
 import { applyToBest, bestsByExercise, detectPR, type Best, type SetLog } from '../lib/progress';
@@ -1256,6 +1259,24 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   // Delete with undo: the row disappears at once, the DB delete runs when the snackbar expires.
   const [pendingSetDelete, setPendingSetDelete] = useState<{ exId: string; set: LocalSet; idx: number } | null>(null);
   const [undo, setUndo] = useState<UndoNotice | null>(null);
+  const pendingSetDeleteRef = useRef<{ exId: string; set: LocalSet; idx: number } | null>(null);
+
+  // Shake to undo: what can be put back, newest last. Ticks, weight/reps edits and set deletes land
+  // here; a shake undoes the newest one that still applies and says what it did.
+  const [undoStack] = useState(() => createUndoStack());
+  const [toast, setToast] = useState<UndoNotice | null>(null);
+  // The undo functions run long after the render that created them, so they read the live state here.
+  const live = useRef({ setsMap, doneSets, rest });
+  useEffect(() => {
+    live.current = { setsMap, doneSets, rest };
+  });
+  useShakeUndo(() => {
+    const label = undoStack.undoLatest();
+    if (!label) return false;
+    setToast({ key: Date.now(), message: label });
+    announceUndo(label);
+    return true;
+  });
 
   // ⋮ > View progress: chart for one exercise, fetched fresh so it includes today's sets.
   const [progressFor, setProgressFor] = useState<{ name: string; logs: SetLog[] } | null>(null);
@@ -1367,31 +1388,46 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     if (pending) await deleteSet(pending.set.id);
   };
 
-  const handleDeleteSet = (exId: string, idx: number) => {
-    const set = setsMap[exId]?.[idx];
-    if (!set) return;
-    // A second delete commits the first one right away.
-    if (pendingSetDelete) commitSetDelete(pendingSetDelete);
-    setPendingSetDelete({ exId, set, idx });
-    setSetsMap((prev) => ({ ...prev, [exId]: prev[exId].filter((_, i) => i !== idx) }));
-    setUndo({ key: Date.now(), message: `Deleted set ${idx + 1} of ${exerciseName(exId)}` });
-  };
-
+  // Reads the ref, not state: the shake entry calls this from the render it was created in.
   const handleUndoDelete = () => {
-    if (pendingSetDelete) {
-      const { exId, set, idx } = pendingSetDelete;
+    const pending = pendingSetDeleteRef.current;
+    if (pending) {
+      const { exId, set, idx } = pending;
       setSetsMap((prev) => {
         const list = [...(prev[exId] ?? [])];
         list.splice(Math.min(idx, list.length), 0, set);
         return { ...prev, [exId]: list };
       });
     }
+    pendingSetDeleteRef.current = null;
     setPendingSetDelete(null);
     setUndo(null);
   };
 
+  const handleDeleteSet = (exId: string, idx: number) => {
+    const set = setsMap[exId]?.[idx];
+    if (!set) return;
+    // A second delete commits the first one right away.
+    if (pendingSetDelete) commitSetDelete(pendingSetDelete);
+    const pending = { exId, set, idx };
+    setPendingSetDelete(pending);
+    pendingSetDeleteRef.current = pending;
+    setSetsMap((prev) => ({ ...prev, [exId]: prev[exId].filter((_, i) => i !== idx) }));
+    setUndo({ key: Date.now(), message: `Deleted set ${idx + 1} of ${exerciseName(exId)}` });
+    // Shake restores it while the UNDO snackbar is still up; after that the delete has gone through.
+    undoStack.push({
+      label: `Restored set ${idx + 1} of ${exerciseName(exId)}`,
+      undo: () => {
+        if (pendingSetDeleteRef.current !== pending) return false;
+        handleUndoDelete();
+        return true;
+      },
+    });
+  };
+
   const handleUndoExpire = () => {
     commitSetDelete(pendingSetDelete);
+    pendingSetDeleteRef.current = null;
     setPendingSetDelete(null);
     setUndo(null);
   };
@@ -1497,6 +1533,84 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     startRest();
   };
 
+  // How a set looked before a tick or an edit, so a shake can put it back.
+  const captureSetUndo = (exId: string, set: LocalSet) => {
+    const key = doneKey(exId, set.setNumber);
+    return { exId, key, before: set, doneBefore: doneSets[key], bestBefore: bests[exId] };
+  };
+
+  // Call after the tick/edit went through. `newWeight`/`newReps` are what was saved, `ticked` is
+  // whether it also ticked the set and started the rest timer.
+  const pushSetUndo = (
+    snap: ReturnType<typeof captureSetUndo>,
+    setIdx: number,
+    newWeight: number,
+    newReps: number,
+    ticked: boolean
+  ) => {
+    const { exId, key, before, doneBefore, bestBefore } = snap;
+    const wasPr = detectPR(bestBefore, newWeight, newReps) !== null;
+    const inSession = !!session;
+    undoStack.push({
+      label: `Undid set ${setIdx + 1} of ${exerciseName(exId)}`,
+      undo: () => {
+        const now = live.current;
+        const current = (now.setsMap[exId] ?? []).find((s) => s.setNumber === before.setNumber);
+        if (!current) return false; // the set was deleted since
+        const valuesChanged = current.weight !== before.weight || current.reps !== before.reps;
+        const tickChanged = !!now.doneSets[key] !== !!doneBefore;
+        const restRunning = ticked && now.rest !== null;
+        if (!valuesChanged && !tickChanged && !restRunning && !wasPr) return false;
+
+        if (valuesChanged) {
+          // Back to the old numbers. Saved like any edit, but with no history entry.
+          void saveSet(
+            exId,
+            {
+              id: current.id,
+              exerciseId: exId,
+              setNumber: current.setNumber,
+              weight: before.weight,
+              reps: before.reps,
+              previous: before.previous,
+            },
+            null
+          );
+          setSetsMap((prev) => ({
+            ...prev,
+            [exId]: (prev[exId] ?? []).map((s) =>
+              s.setNumber === before.setNumber
+                ? { ...s, weight: before.weight, reps: before.reps, previous: before.previous }
+                : s
+            ),
+          }));
+        }
+        if (valuesChanged || wasPr) {
+          setBests((prev) => {
+            const next = { ...prev };
+            if (bestBefore) next[exId] = bestBefore;
+            else delete next[exId];
+            return next;
+          });
+        }
+        if (wasPr) {
+          setPr(null);
+          if (inSession) setPrCount((c) => Math.max(0, c - 1));
+        }
+        if (tickChanged) {
+          setDoneSets((prev) => {
+            const next = { ...prev };
+            if (doneBefore) next[key] = doneBefore;
+            else delete next[key];
+            return next;
+          });
+        }
+        if (ticked) setRest(null); // the tick started this rest
+        return true;
+      },
+    });
+  };
+
   const handleToggleDone = async (exId: string, exName: string, setIdx: number) => {
     if (isSavingSet) return;
     const set = setsMap[exId]?.[setIdx];
@@ -1517,8 +1631,10 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
       handleTapSet(exId, exName, setIdx);
       return;
     }
+    const snap = captureSetUndo(exId, set);
     if (await persistSet(exId, setIdx, set.weight, set.reps)) {
       markDone(exId, set, set.weight, set.reps);
+      pushSetUndo(snap, setIdx, set.weight, set.reps, true);
     }
   };
 
@@ -1528,6 +1644,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     await ensureNotificationPermission();
     setSession({ startedAt: Date.now() });
     setDoneSets({});
+    undoStack.clear();
     setPrCount(0);
     setSummary(null);
     triggerHaptic('tick');
@@ -1565,6 +1682,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
             setRest(null);
             setSession(null);
             setDoneSets({});
+            undoStack.clear();
             setPrCount(0);
             AccessibilityInfo.announceForAccessibility('Workout cancelled.');
             if (leave) handleDone();
@@ -1596,9 +1714,11 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     const { exId, setIdx } = editing;
     const set = setsMap[exId]?.[setIdx];
     if (!set) return;
+    const snap = captureSetUndo(exId, set);
     if (!(await persistSet(exId, setIdx, newWeight, newReps))) return;
     setEditing(null);
     if (session) markDone(exId, set, newWeight, newReps);
+    pushSetUndo(snap, setIdx, newWeight, newReps, !!session);
   };
 
   // ── Cancel popup ──────────────────────────────────────────────────────────
@@ -1612,6 +1732,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
   const handleDone = async () => {
     if (isSavingWorkout) return;
     if (pendingSetDelete) {
+      pendingSetDeleteRef.current = null;
       setPendingSetDelete(null);
       setUndo(null);
       await commitSetDelete(pendingSetDelete);
@@ -1668,6 +1789,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
     setSummary(null);
     setSession(null);
     setDoneSets({});
+    undoStack.clear();
     handleDone();
   };
 
@@ -1838,6 +1960,7 @@ export default function WorkoutDetail({ day, onBack, onEdit }: WorkoutDetailProp
 
       <PrBanner pr={pr} onHide={() => setPr(null)} />
       <UndoSnackbar undo={undo} onUndo={handleUndoDelete} onExpire={handleUndoExpire} bottom={96} />
+      <Toast notice={toast} onExpire={() => setToast(null)} bottom={96} />
       <ExerciseProgress
         name={progressFor?.name ?? null}
         logs={progressFor?.logs ?? []}

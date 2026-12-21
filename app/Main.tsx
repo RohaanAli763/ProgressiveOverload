@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import UndoSnackbar, { type UndoNotice } from './components/accessible/UndoSnackbar';
+import { announceUndo, useShakeUndo } from './input/useShakeUndo';
 import { useA11y, themed } from './accessibility/A11yContext';
 import SyncPill from './components/accessible/SyncPill';
 import {
@@ -178,6 +179,27 @@ export default function Main({ session }: MainProps) {
     reduceMotion: prefs.reduceMotion,
   });
 
+  const handleUndoDelete = () => {
+    if (pendingDelete) {
+      const { day, index } = pendingDelete;
+      setWorkoutDays((currentDays) => {
+        const next = [...currentDays];
+        next.splice(Math.min(index, next.length), 0, day);
+        return next;
+      });
+    }
+    setPendingDelete(null);
+    setUndo(null);
+  };
+
+  // Shake brings back the day deleted a moment ago (the same as UNDO on the snackbar).
+  useShakeUndo(() => {
+    if (!pendingDelete) return false;
+    handleUndoDelete();
+    announceUndo(`Restored ${pendingDelete.day.name}`);
+    return true;
+  });
+
   if (!fontsLoaded) {
     return null;
   }
@@ -190,19 +212,6 @@ export default function Main({ session }: MainProps) {
     setPendingDelete({ day: workoutDays[index], index });
     setWorkoutDays((currentDays) => currentDays.filter((day) => day.id !== dayId));
     setUndo({ key: Date.now(), message: `Deleted ${workoutDays[index].name}` });
-  };
-
-  const handleUndoDelete = () => {
-    if (pendingDelete) {
-      const { day, index } = pendingDelete;
-      setWorkoutDays((currentDays) => {
-        const next = [...currentDays];
-        next.splice(Math.min(index, next.length), 0, day);
-        return next;
-      });
-    }
-    setPendingDelete(null);
-    setUndo(null);
   };
 
   // Queued, so it works offline too; it reaches the server whenever there is a connection.

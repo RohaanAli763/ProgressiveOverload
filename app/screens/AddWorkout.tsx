@@ -21,6 +21,8 @@ import { muscleIds, muscleNames, type Muscle } from '../components/anatomy/statu
 import { muscleForGroupName } from '../lib/statusProgress';
 import { useA11y, useTheme, themed } from '../accessibility/A11yContext';
 import { radii, typography } from '../theme/glass';
+import { createUndoStack } from '../lib/undoStack';
+import { announceUndo, useShakeUndo } from '../input/useShakeUndo';
 
 interface AddWorkoutProps {
   initialWorkoutDay?: WorkoutDay | null;
@@ -45,6 +47,15 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
   );
 
   // Exercise Modal State
+  // Removed muscle groups and exercises, newest last. Shaking the phone puts the latest one back.
+  const [undoStack] = useState(() => createUndoStack());
+  useShakeUndo(() => {
+    const label = undoStack.undoLatest();
+    if (!label) return false;
+    announceUndo(label);
+    return true;
+  });
+
   const [isExModalVisible, setIsExModalVisible] = useState(false);
   const [editingMgId, setEditingMgId] = useState<string | null>(null);
   const [editingExId, setEditingExId] = useState<string | null>(null);
@@ -114,7 +125,22 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
+            const index = muscleGroups.findIndex((mg) => mg.id === mgId);
+            const removed = muscleGroups[index];
             setMuscleGroups((prev) => prev.filter((mg) => mg.id !== mgId));
+            if (!removed) return;
+            undoStack.push({
+              label: `Restored ${removed.name.trim() || 'muscle group'}`,
+              undo: () => {
+                setMuscleGroups((prev) => {
+                  if (prev.some((mg) => mg.id === removed.id)) return prev;
+                  const next = [...prev];
+                  next.splice(Math.min(index, next.length), 0, removed);
+                  return next;
+                });
+                return true;
+              },
+            });
           },
         },
       ]
@@ -185,6 +211,25 @@ export default function AddWorkout({ initialWorkoutDay, onBack, onSave, existing
 
   // Remove Exercise
   const removeExercise = (mgId: string, exId: string) => {
+    const group = muscleGroups.find((mg) => mg.id === mgId);
+    const index = group ? group.exercises.findIndex((ex) => ex.id === exId) : -1;
+    const removed = group && index !== -1 ? group.exercises[index] : null;
+    if (removed) {
+      undoStack.push({
+        label: `Restored ${removed.name.trim() || 'exercise'}`,
+        undo: () => {
+          setMuscleGroups((prev) =>
+            prev.map((mg) => {
+              if (mg.id !== mgId || mg.exercises.some((ex) => ex.id === removed.id)) return mg;
+              const exercises = [...mg.exercises];
+              exercises.splice(Math.min(index, exercises.length), 0, removed);
+              return { ...mg, exercises };
+            })
+          );
+          return true;
+        },
+      });
+    }
     setMuscleGroups((prev) =>
       prev.map((mg) => {
         if (mg.id !== mgId) return mg;

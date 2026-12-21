@@ -12,6 +12,7 @@ export type A11yPrefs = {
   haptics: boolean; // feedback without looking at the screen
   voiceInput: boolean; // log sets hands-free (sweaty/chalky hands, motor impairment)
   audioCues: boolean; // spoken rest timer alerts
+  shakeUndo: boolean; // shake the phone to undo the last action (needs no precise tap)
   weightStep: WeightStep; // kg per notch on the weight wheel
 };
 
@@ -23,13 +24,14 @@ export const defaultPrefs: A11yPrefs = {
   haptics: true,
   voiceInput: false,
   audioCues: false,
+  shakeUndo: true,
   weightStep: 2.5,
 };
 
 export const PREFS_STORAGE_KEY = 'gymyaki.a11yPrefs';
 
 export const WEIGHT_STEPS: WeightStep[] = [1, 1.25, 2.5, 5];
-const BOOL_KEYS = ['highContrast', 'reduceMotion', 'leftHanded', 'haptics', 'voiceInput', 'audioCues'] as const;
+const BOOL_KEYS = ['highContrast', 'reduceMotion', 'leftHanded', 'haptics', 'voiceInput', 'audioCues', 'shakeUndo'] as const;
 
 // Turns whatever was stored (possibly old, partial or corrupt JSON) into valid prefs.
 // Unknown or wrongly typed fields fall back to `base`.

@@ -41,6 +41,12 @@ const TOGGLES: { key: BoolKey; icon: React.ComponentProps<typeof MaterialIcons>[
     detail: 'Says "Rest over" out loud when the rest timer ends.',
   },
   {
+    key: 'shakeUndo',
+    icon: 'vibration',
+    title: 'Shake to undo',
+    detail: 'Shake the phone to undo your last action: a ticked set, an edited weight or reps, or something you deleted.',
+  },
+  {
     key: 'reduceMotion',
     icon: 'motion-photos-off',
     title: 'Reduce motion',
