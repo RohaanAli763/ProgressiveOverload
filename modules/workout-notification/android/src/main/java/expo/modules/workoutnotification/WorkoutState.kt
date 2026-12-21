@@ -1,9 +1,23 @@
 package expo.modules.workoutnotification
 
+import android.graphics.Color
 import org.json.JSONException
 import org.json.JSONObject
 
 data class RestInfo(val endAt: Long, val total: Int)
+data class WorkoutPalette(val surface: Int, val text: Int, val muted: Int, val accent: Int) {
+  companion object {
+    fun parse(json: JSONObject?): WorkoutPalette? {
+      if (json == null) return null
+      val surface = json.optInt("surface", -1)
+      val text = json.optInt("text", -1)
+      val muted = json.optInt("muted", -1)
+      val accent = json.optInt("accent", -1)
+      if (listOf(surface, text, muted, accent).any { it !in 0..0xFFFFFF }) return null
+      return WorkoutPalette(Color.BLACK or surface, Color.BLACK or text, Color.BLACK or muted, Color.BLACK or accent)
+    }
+  }
+}
 
 // What the JS side (app/lib/workoutNotification.ts) sends. The clocks tick natively from the
 // timestamps, so this only changes when the workout does (a set is ticked, rest starts or is adjusted).
@@ -15,7 +29,8 @@ data class WorkoutState(
   val totalSets: Int,
   val rest: RestInfo?,
   val restDuration: Int, // seconds
-  val lines: List<String> // the exercise list, already formatted by JS
+  val lines: List<String>, // the exercise list, already formatted by JS
+  val palette: WorkoutPalette?
 ) {
   companion object {
     fun parse(json: String): WorkoutState? = try {
@@ -30,7 +45,8 @@ data class WorkoutState(
         totalSets = o.getInt("totalSets"),
         rest = rest,
         restDuration = o.getInt("restDuration"),
-        lines = lines
+        lines = lines,
+        palette = WorkoutPalette.parse(o.optJSONObject("palette"))
       )
     } catch (e: JSONException) {
       null

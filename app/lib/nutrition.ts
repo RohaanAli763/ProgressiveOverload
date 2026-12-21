@@ -52,6 +52,8 @@ export const LIMITS = {
   age: [13, 100],
   heightCm: [100, 250],
   weightKg: [30, 300],
+  foodCalories: [0, 10000],
+  foodProtein: [0, 500],
 } as const;
 
 export const ADULT_AGE = 18;

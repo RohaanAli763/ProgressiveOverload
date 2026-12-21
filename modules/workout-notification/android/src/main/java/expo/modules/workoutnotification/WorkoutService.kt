@@ -238,6 +238,15 @@ class WorkoutService : Service() {
     views.setTextViewText(R.id.title, s.title)
     views.setChronometer(R.id.elapsed, elapsedNow - (now - s.startedAt), null, true)
     views.setTextViewText(R.id.subtitle, subtitle(s))
+    s.palette?.let { palette ->
+      views.setInt(R.id.workout_content, "setBackgroundColor", palette.surface)
+      views.setTextColor(R.id.title, palette.text)
+      views.setTextColor(R.id.elapsed, palette.text)
+      views.setTextColor(R.id.subtitle, palette.muted)
+      views.setTextColor(R.id.rest_label, palette.accent)
+      views.setTextColor(R.id.rest_timer, palette.accent)
+      if (big) views.setTextColor(R.id.exercise_list, palette.muted)
+    }
 
     val rest = s.rest
     if (rest == null) {
@@ -250,7 +259,7 @@ class WorkoutService : Service() {
         views.setChronometerCountDown(R.id.rest_timer, true)
         views.setChronometer(R.id.rest_timer, elapsedNow + (rest.endAt - now), null, true)
       } else {
-        views.setTextViewText(R.id.rest_label, "Rest over · next set")
+        views.setTextViewText(R.id.rest_label, if (big) "Rest over · next set" else "Rest over")
         views.setViewVisibility(R.id.rest_timer, android.view.View.GONE)
       }
     }

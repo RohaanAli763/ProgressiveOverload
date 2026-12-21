@@ -5,7 +5,7 @@ Read `Agents.md` first (it is the CLAUDE.md for this repo: rules, conventions, a
 ## State
 - Branch `me` = `origin/me` at `37e4543` ("added shake to undo features"); everything below is committed and pushed. `main` on GitHub has the friend's work merged in; local `main` may be behind, run `git pull`.
 - Checks: `npx tsc --noEmit` clean, `npm test` 166 passing, `npm run lint` 0 errors and 2 old warnings (unused `EditRoutineModal` and `setWorkoutDay` in `WorkoutDetail.tsx`).
-- **Not verified on a device:** the Android notification fix (see below), the permission explainer popup, shake to undo, and the whole iOS Live Activity (the Swift has never been compiled; Claude had no Mac). Treat all of these as untested until the user confirms.
+- **Not verified on a device:** the Android notification fix (see below), the permission explainer popup, shake to undo, and the iOS Live Activity. An earlier unsigned iOS Debug build passed on GitHub Actions.
 
 ## What happened since the last handoff
 1. **Friend's work merged** (branch `status-anatomy`, author Helebele): a Status tab with a 3D muscle model (`expo-gl`, `three`, `screens/Status.tsx`, `components/anatomy/`, `docs/STATUS_ANATOMY.md`) and a new theme system (`volt` / `apex` light / `dusk`, `app/theme/tokens.ts`). Merging it over the user's Food work left 28 type errors; fixed by restoring the Status tab in `Main.tsx` / `TabBar.tsx` and moving every Food screen and component onto the theme system. Details in `Agents.md` (Style).
@@ -17,6 +17,11 @@ Read `Agents.md` first (it is the CLAUDE.md for this repo: rules, conventions, a
 5. **Shake to undo** (`app/input/useShakeUndo.ts`, `lib/shake.ts`, `lib/undoStack.ts`, `components/accessible/Toast.tsx`, setting "Shake to undo"): undoes a ticked set (and its rest timer), a weight/reps edit, a deleted set, a deleted routine, a deleted food entry, and removed muscle groups/exercises in the routine editor. Limits: deletes can be undone only while the 5 s snackbar shows; the `set_logs` history row from a mistaken tick or edit stays. See `Agents.md` (Shake to undo).
 
 ## User still has to do
+
+- The prior iOS Debug IPA workflow passed on `main` at `0c51141`. The follow-up timer changes need new dev builds on both platforms. Check Apex, a dark theme and high contrast before and during rest, including the iOS Dynamic Island and Android's collapsed notification. Try large system text, −15s, +15s and Skip.
+- Food add/edit now uses workout-style wheels, long-press exact entry, haptic confirmation and optional nutrition voice entry. Verify a blank protein value stays blank, explicit zero stays zero, and edit/recent/voice saves keep the selected day and meal.
+- Nutrition setup uses compact age, weight and height wheels with metric/imperial entry, exact typing and optional voice input. Weight update reuses the weight wheel. New food entries start at 600 kcal in 50 kcal steps. These are JS changes and can load through Metro on a speech-enabled dev build.
+
 1. **Rebuild the Android dev build** (`eas build --profile development --platform android`): new native code since the last build is `expo-sensors` (shake); `expo-gl` and the notification module may already be in the installed build (the permission prompt appearing proves the module is). Reload from Metro (`npx expo start`) is enough for JS-only changes like the permission-timing fix.
 2. **Build iOS**: run the "iOS unsigned ipa" workflow (Actions tab) or push an `ios-*` tag. It now also builds the `workout-activity` extension. If it fails, the annotated errors in the run are the lead; fix Swift without a Mac by reading them. Then sideload with Sideloadly: the extension is a second app ID, and a free Apple ID limits how many can be registered, so signing the extension is the biggest risk. `ios.appleTeamId` is not set (the plugin warns; harmless for the unsigned CI build).
 3. **Apply `supabase/migrations/001_set_logs.sql` and `002_food.sql`** in the Supabase SQL editor if not done (Claude never applies SQL).

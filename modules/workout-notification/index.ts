@@ -1,6 +1,5 @@
-// Ongoing workout notification (Android): the running workout, its time and the rest timer in the
-// notification shade and on the lock screen. Everything here does nothing where the native module
-// is missing (iOS, web, a dev build made before this module existed), so callers need no checks.
+// The running workout and rest timer on the lock screen and in the Android notification shade.
+// Calls are safe when the native module is missing, such as on web or in an older dev build.
 import { Alert, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';

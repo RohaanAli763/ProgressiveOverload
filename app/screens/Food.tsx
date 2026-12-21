@@ -1,15 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useA11y } from '../accessibility/A11yContext';
 import type { Palette } from '../theme/tokens';
+import NumberWheel from '../components/accessible/NumberWheel';
 import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
+import VoiceButton from '../components/accessible/VoiceButton';
+import { triggerHaptic } from '../input/haptics';
 import { announceUndo, ShakeUndo } from '../input/useShakeUndo';
-import { WeightFields } from '../components/food/BodyFields';
-import { Choices, Field, toNumber } from '../components/food/Fields';
+import { BODY_UNITS, WeightFields, type BodyUnits } from '../components/food/BodyFields';
+import { Choices, Field } from '../components/food/Fields';
 import Gauge from '../components/food/Gauge';
 import { GlassButton, GlassCard, GlassIconButton, GlassPressable, SectionLabel } from '../components/ui/Glass';
 import GoalSetup from './GoalSetup';
+import { FOOD_VOICE_HELP, FOOD_VOICE_WORDS, parseFoodVoice, type FoodVoiceCommand } from '../lib/foodVoice';
 import { calorieStatus, proteinStatus, type Tone } from '../lib/intake';
 import {
   addDays,
@@ -32,6 +36,7 @@ import {
   type NutritionProfile,
 } from '../lib/nutrition';
 import { makeUuid } from '../lib/offlineQueue';
+import { buildValues } from '../lib/wheel';
 import {
   cacheNutrition,
   deleteFood,
@@ -47,6 +52,9 @@ import { fonts, radii, TAB_BAR_GAP, TAB_BAR_HEIGHT, TAB_SCREEN_BOTTOM_PADDING } 
 const FIRST_LOAD_WAIT_MS = 6000;
 const EMPTY: NutritionData = { entries: [], profile: null };
 const PAST_DAYS_SHOWN = 14;
+const DEFAULT_FOOD_CALORIES = 600;
+const CALORIE_VALUES = buildValues(LIMITS.foodCalories[0], 2000, 50);
+const PROTEIN_VALUES = buildValues(LIMITS.foodProtein[0], 100, 1);
 const toneColors = (p: Palette): Record<Tone, string> => ({
   under: p.accent,
   good: p.actionBright,
@@ -115,6 +123,7 @@ export default function Food({ onFormOpenChange }: { onFormOpenChange: (open: bo
   const storeFood = (food: FoodEntry) => {
     change({ profile, entries: [food, ...entries.filter((e) => e.id !== food.id)] });
     saveFood(food);
+    triggerHaptic('setSaved');
     close();
   };
 
@@ -137,6 +146,7 @@ export default function Food({ onFormOpenChange }: { onFormOpenChange: (open: bo
   const storeProfile = (next: NutritionProfile) => {
     change({ entries, profile: next });
     saveNutritionProfile(next);
+    triggerHaptic('setSaved');
     close();
   };
 
@@ -463,8 +473,8 @@ function WeightForm({
   onCancel: () => void;
 }) {
   const { colors: palette } = useA11y();
-  const [text, setText] = useState(String(profile.weightKg));
-  const weightKg = toNumber(text);
+  const [weightKg, setWeightKg] = useState(profile.weightKg);
+  const [units, setUnits] = useState<BodyUnits>('metric');
   const valid = inRange(weightKg, LIMITS.weightKg);
   const next = valid ? calculateGoals({ ...profile, weightKg }) : null;
   const old = calculateGoals(profile);
@@ -484,8 +494,11 @@ function WeightForm({
   };
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      <WeightFields kg={text} onChange={setText} />
+    <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <Choices label="Units" options={BODY_UNITS} value={units} onChange={setUnits} split />
+      <View style={styles.actions}>
+        <WeightFields kg={weightKg} onChange={setWeightKg} units={units} />
+      </View>
       <GlassCard style={styles.card}>
         <Text style={[styles.mealTitle, { color: palette.text }]}>
           {next ? `New goal: ${next.calories} kcal · ${next.protein} g protein` : 'Enter your weight'}
@@ -517,13 +530,16 @@ function FoodForm({
   onSave: (food: FoodEntry) => void;
   onCancel: () => void;
 }) {
-  const { colors: palette } = useA11y();
+  const { colors: palette, prefs } = useA11y();
   const [name, setName] = useState(entry?.name ?? '');
-  const [calories, setCalories] = useState(entry ? String(entry.calories) : '');
-  const [protein, setProtein] = useState(entry?.protein != null ? String(entry.protein) : '');
+  const [calories, setCalories] = useState(entry?.calories ?? DEFAULT_FOOD_CALORIES);
+  const [protein, setProtein] = useState<number | null>(entry?.protein ?? null);
   const [meal, setMeal] = useState<Meal>(initialMeal);
+  const submitted = useRef(false);
 
-  const build = (from: { name: string; calories: number; protein: number | null }) =>
+  const build = (from: { name: string; calories: number; protein: number | null }) => {
+    if (submitted.current) return;
+    submitted.current = true;
     onSave({
       id: entry?.id ?? makeUuid(),
       createdAt: entry?.createdAt ?? new Date().toISOString(),
@@ -533,21 +549,44 @@ function FoodForm({
       calories: from.calories,
       protein: from.protein,
     });
+  };
 
-  const save = () => {
-    const kcal = Math.round(toNumber(calories));
-    const grams = protein.trim() === '' ? null : Math.round(toNumber(protein) * 10) / 10;
-    if (!name.trim() || !inRange(kcal, [0, 10000]) || (grams !== null && !inRange(grams, [0, 500]))) {
+  const save = (kcal: number, grams: number | null) => {
+    if (!name.trim() || !inRange(kcal, LIMITS.foodCalories) ||
+      (grams !== null && !inRange(grams, LIMITS.foodProtein))) {
       Alert.alert('Check the food', 'Enter a name and calories (0 to 10000). Protein is optional (0 to 500 g).');
-      return;
+      return false;
     }
     build({ name: name.trim(), calories: kcal, protein: grams });
+    return true;
+  };
+
+  const handleVoice = (command: FoodVoiceCommand): string => {
+    if (command.kind === 'cancel') {
+      onCancel();
+      return 'Cancelled';
+    }
+    if (command.kind === 'unknown') return FOOD_VOICE_HELP;
+    const kcal = command.kind === 'fill' ? command.calories ?? calories : calories;
+    const grams = command.kind === 'fill' ? command.protein ?? protein : protein;
+    if (command.kind === 'fill') {
+      setCalories(kcal);
+      setProtein(grams);
+    }
+    if (command.kind === 'save' || command.save) {
+      return save(kcal, grams) ? 'Food saved' : 'Enter a food name and valid nutrition amounts before saving';
+    }
+    return [
+      command.calories === undefined ? null : `${command.calories} calories`,
+      command.protein === undefined ? null : `${command.protein} grams of protein`,
+    ].filter(Boolean).join(', ');
   };
 
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
       contentContainerStyle={styles.content}
     >
       <Text style={[styles.mealTitle, { color: palette.text }]} accessibilityRole="header">
@@ -555,11 +594,44 @@ function FoodForm({
       </Text>
       <Choices label="Meal" options={MEALS} value={meal} onChange={setMeal} />
       <Field label="Food" value={name} onChangeText={setName} placeholder="e.g. Oats with milk" maxLength={80} />
-      <Field label="Calories (kcal)" value={calories} onChangeText={setCalories} keyboardType="number-pad" maxLength={5} />
-      <Field label="Protein (g), optional" value={protein} onChangeText={setProtein} keyboardType="decimal-pad" maxLength={5} />
       <View style={styles.actions}>
-        <GlassButton label="Cancel" onPress={onCancel} style={styles.flex} />
-        <GlassButton label="Save" icon="check" variant="primary" onPress={save} style={styles.flex} />
+        <NumberWheel
+          base={CALORIE_VALUES}
+          value={calories}
+          onChange={setCalories}
+          label="Calories"
+          unit="kcal"
+          spokenUnit="kilocalories"
+          integer
+          typedMax={LIMITS.foodCalories[1]}
+        />
+        <NumberWheel
+          base={PROTEIN_VALUES}
+          value={protein ?? 0}
+          isUnset={protein === null}
+          onChange={(value) => setProtein(Math.round(value * 10) / 10)}
+          label="Protein"
+          unit="g"
+          spokenUnit="grams"
+          typedMax={LIMITS.foodProtein[1]}
+        />
+      </View>
+      <Text style={[styles.detail, { color: palette.muted }]}>
+        Scroll, tap a number or use − / +. Long-press to type. Protein is optional.
+      </Text>
+      {protein !== null && <GlassButton label="Clear protein" onPress={() => setProtein(null)} style={styles.clearProtein} />}
+      {prefs.voiceInput && (
+        <VoiceButton
+          parse={parseFoodVoice}
+          help={FOOD_VOICE_HELP}
+          contextualStrings={FOOD_VOICE_WORDS}
+          onCommand={handleVoice}
+          highContrast={prefs.highContrast}
+        />
+      )}
+      <View style={[styles.actions, prefs.leftHanded && styles.actionsReversed]}>
+        <GlassButton label="Cancel" size="lg" onPress={onCancel} style={styles.flex} />
+        <GlassButton label="Save" icon="check" variant="primary" size="lg" onPress={() => save(calories, protein)} style={styles.flex} />
       </View>
 
       {!entry && recent.length > 0 && (
@@ -620,5 +692,7 @@ const styles = StyleSheet.create({
   dayBar: { borderRadius: 6 },
   barValue: { fontSize: 12, lineHeight: 17, fontFamily: fonts.bodyMedium },
   actions: { flexDirection: 'row', gap: 10 },
+  actionsReversed: { flexDirection: 'row-reverse' },
+  clearProtein: { alignSelf: 'flex-end' },
   pressed: { opacity: 0.75 },
 });

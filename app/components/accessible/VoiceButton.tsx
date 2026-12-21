@@ -1,43 +1,49 @@
 import { useTheme, themed } from '../../accessibility/A11yContext';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { abortListening, speak, startListening, stopListening } from '../../input/speech';
-import { parseVoiceCommand, VOICE_HELP, type VoiceCommand } from '../../lib/voiceCommand';
 import { triggerHaptic } from '../../input/haptics';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 
-// Tap, say "80 by 8" (optionally "...save"), and the wheels follow. Hands-free for chalky or
-// sweaty hands and motor impairments. Every result is shown as text AND spoken back,
-// so the user can confirm without looking (and see it if the gym is too loud to hear).
-export default function VoiceButton({
+// Show and speak recognized values so the same input works with or without looking at the screen.
+export default function VoiceButton<Command extends { kind: string }>({
+  parse,
+  help,
+  contextualStrings,
   onCommand,
   highContrast,
 }: {
-  // Applies the command and returns what to say back (e.g. "80 kilos, 8 reps").
-  onCommand: (cmd: VoiceCommand) => string;
+  parse: (text: string) => Command;
+  help: string;
+  contextualStrings?: string[];
+  onCommand: (cmd: Command) => string;
   highContrast: boolean;
 }) {
   const theme = useTheme();
   const styles = useStyles();
   const [listening, setListening] = useState(false);
   const [live, setLive] = useState('');
-  const [message, setMessage] = useState('Tap the mic and say "80 by 8"');
+  const [message, setMessage] = useState(help);
+  const latestCommand = useRef(onCommand);
+  useEffect(() => {
+    latestCommand.current = onCommand;
+  }, [onCommand]);
 
   // Stop the mic if the sheet closes mid-sentence.
   useEffect(() => () => abortListening(), []);
 
   const handleFinal = (text: string) => {
     setLive('');
-    const cmd = parseVoiceCommand(text);
+    const cmd = parse(text);
     if (cmd.kind === 'unknown') {
       triggerHaptic('error');
-      setMessage(text ? `Heard "${text}". ${VOICE_HELP}` : VOICE_HELP);
-      speak('Sorry, say weight and reps, like 80 by 8.');
+      setMessage(text ? `Heard "${text}". ${help}` : help);
+      speak(help);
       return;
     }
     triggerHaptic('tick');
-    const reply = onCommand(cmd);
+    const reply = latestCommand.current(cmd);
     setMessage(`Heard "${text}" → ${reply}`);
     speak(reply);
   };
@@ -57,7 +63,7 @@ export default function VoiceButton({
         setMessage(msg);
       },
       onEnd: () => setListening(false),
-    });
+    }, contextualStrings);
     setListening(ok);
   };
 
@@ -67,7 +73,7 @@ export default function VoiceButton({
         onPress={toggle}
         accessibilityRole="button"
         accessibilityLabel={listening ? 'Stop listening' : 'Voice input'}
-        accessibilityHint='Say weight and reps, like 80 by 8. Add "save" to log the set.'
+        accessibilityHint={help}
         accessibilityState={{ busy: listening }}
         style={({ pressed }) => [
           styles.btn,

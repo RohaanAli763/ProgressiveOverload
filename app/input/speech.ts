@@ -5,6 +5,9 @@ import { ExpoSpeechRecognitionModule, type ExpoSpeechRecognitionErrorCode } from
 
 type Subscription = { remove: () => void };
 let subs: Subscription[] = [];
+let listenRequest = 0;
+// Bias recognition towards gym words ("by" instead of "buy", "reps" instead of "wraps").
+const WORKOUT_WORDS = ['by', 'reps', 'kilos', 'kg', 'save', 'same as last', 'and a half', 'cancel'];
 
 function clearSubs() {
   subs.forEach((s) => s.remove());
@@ -38,13 +41,15 @@ export type ListenHandlers = {
 };
 
 // Starts one utterance of speech-to-text. Returns false if it could not start.
-export async function startListening(h: ListenHandlers): Promise<boolean> {
+export async function startListening(h: ListenHandlers, contextualStrings = WORKOUT_WORDS): Promise<boolean> {
+  const request = ++listenRequest;
   try {
     if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
       h.onError(errorMessage('service-not-allowed'));
       return false;
     }
     const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    if (request !== listenRequest) return false;
     if (!perm.granted) {
       h.onError(errorMessage('not-allowed'));
       return false;
@@ -71,11 +76,11 @@ export async function startListening(h: ListenHandlers): Promise<boolean> {
       lang: 'en-US',
       interimResults: true,
       continuous: false,
-      // Biases recognition towards gym words ("by" instead of "buy", "reps" instead of "wraps").
-      contextualStrings: ['by', 'reps', 'kilos', 'kg', 'save', 'same as last', 'and a half', 'cancel'],
+      contextualStrings,
     });
     return true;
   } catch (err) {
+    if (request !== listenRequest) return false;
     console.error('[Speech] startListening failed:', err);
     clearSubs();
     h.onError(errorMessage('unknown'));
@@ -94,6 +99,7 @@ export function stopListening(): void {
 
 // Stop listening and throw the result away (e.g. the sheet closed).
 export function abortListening(): void {
+  listenRequest++;
   try {
     ExpoSpeechRecognitionModule.abort();
   } catch {

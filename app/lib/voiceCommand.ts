@@ -25,9 +25,10 @@ const WEIGHT_WORDS = new Set(['kg', 'kgs', 'k', 'kilo', 'kilos', 'kilogram', 'ki
 const REP_WORDS = new Set(['rep', 'reps', 'repetition', 'repetitions']);
 
 const isDigits = (t: string | undefined) => !!t && /^\d+(\.\d+)?$/.test(t);
-const isNumberWord = (t: string | undefined) => !!t && (t in UNITS || t in TEENS || t in TENS || t === 'hundred');
+const isNumberWord = (t: string | undefined) => !!t &&
+  (t in UNITS || t in TEENS || t in TENS || t === 'hundred' || t === 'thousand');
 
-function tokenize(text: string): string[] {
+export function tokenizeVoice(text: string): string[] {
   return text
     .toLowerCase()
     .replace(/×/g, ' x ')
@@ -42,7 +43,7 @@ function tokenize(text: string): string[] {
 }
 
 // Reads one number starting at tokens[i]. Returns null if there is none.
-function readNumber(tokens: string[], i: number): { value: number; next: number } | null {
+export function readNumber(tokens: string[], i: number): { value: number; next: number } | null {
   let value: number;
   let j = i;
 
@@ -53,10 +54,12 @@ function readNumber(tokens: string[], i: number): { value: number; next: number 
     // Words: "eighty two", "one hundred and five". A unit may follow tens or hundred,
     // but not another unit ("eight ten" is two numbers, not 18).
     let total = 0;
+    let thousands = 0;
     let last: 'none' | 'unit' | 'teen' | 'tens' | 'hundred' = 'none';
     while (j < tokens.length) {
       const t = tokens[j];
-      if (t === 'and' && last === 'hundred' && isNumberWord(tokens[j + 1]) && tokens[j + 1] !== 'hundred') {
+      if (t === 'and' && (last === 'hundred' || (last === 'none' && thousands > 0)) &&
+        isNumberWord(tokens[j + 1]) && !['hundred', 'thousand'].includes(tokens[j + 1])) {
         j++;
         continue;
       }
@@ -72,12 +75,16 @@ function readNumber(tokens: string[], i: number): { value: number; next: number 
       } else if (t === 'hundred' && last !== 'hundred') {
         total = (total || 1) * 100;
         last = 'hundred';
+      } else if (t === 'thousand' && thousands === 0) {
+        thousands = (total || 1) * 1000;
+        total = 0;
+        last = 'none';
       } else {
         break;
       }
       j++;
     }
-    value = total;
+    value = thousands + total;
   } else {
     return null;
   }
@@ -103,7 +110,7 @@ function readNumber(tokens: string[], i: number): { value: number; next: number 
 }
 
 export function parseVoiceCommand(text: string): VoiceCommand {
-  const tokens = tokenize(text);
+  const tokens = tokenizeVoice(text);
   const joined = ` ${tokens.join(' ')} `;
   const save = /\s(save|saved|log it|done|confirm)\s/.test(joined);
 

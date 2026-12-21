@@ -7,6 +7,7 @@ private let maxRestSec = 600
 private let restNotificationId = "workout-rest-over"
 
 // What JS sends (app/lib/workoutNotification.ts).
+@available(iOS 16.2, *)
 private struct IncomingState: Decodable {
   struct Rest: Decodable { let endAt: Double; let total: Int }
   struct Exercise: Decodable { let name: String; let done: Int; let total: Int }
@@ -18,6 +19,7 @@ private struct IncomingState: Decodable {
   let totalSets: Int
   let rest: Rest?
   let restDuration: Int
+  let palette: WorkoutAttributes.Palette?
 }
 
 // The Live Activity and the rest-over notification for the running workout. Called from the
@@ -85,7 +87,7 @@ final class WorkoutController: @unchecked Sendable {
     let duration = min(maxRestSec, max(minRestSec, s.restDuration + delta))
     let updated = IncomingState(
       title: s.title, startedAt: s.startedAt, exercises: s.exercises, current: s.current,
-      doneSets: s.doneSets, totalSets: s.totalSets, rest: next, restDuration: duration
+      doneSets: s.doneSets, totalSets: s.totalSets, rest: next, restDuration: duration, palette: s.palette
     )
     state = updated
     lock.unlock()
@@ -99,7 +101,7 @@ final class WorkoutController: @unchecked Sendable {
     guard let s = state, s.rest != nil else { lock.unlock(); return }
     let updated = IncomingState(
       title: s.title, startedAt: s.startedAt, exercises: s.exercises, current: s.current,
-      doneSets: s.doneSets, totalSets: s.totalSets, rest: nil, restDuration: s.restDuration
+      doneSets: s.doneSets, totalSets: s.totalSets, rest: nil, restDuration: s.restDuration, palette: s.palette
     )
     state = updated
     lock.unlock()
@@ -132,7 +134,8 @@ final class WorkoutController: @unchecked Sendable {
       current: s.current,
       next: next,
       doneSets: s.doneSets,
-      totalSets: s.totalSets
+      totalSets: s.totalSets,
+      palette: s.palette
     )
     // Stale after an hour without an update, so a forgotten workout does not sit there forever.
     return ActivityContent(state: state, staleDate: Date().addingTimeInterval(3600))
