@@ -19,7 +19,10 @@
     },
     "ios": {
       "bundleIdentifier": "com.gymyaki.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSSupportsLiveActivities": true
+      }
     },
     "web": {
       "favicon": "./assets/iconapp.png"
@@ -28,6 +31,7 @@
       "expo-font",
       "expo-dev-client",
       "expo-web-browser",
+      "@bacons/apple-targets",
       [
         "expo-splash-screen",
         {

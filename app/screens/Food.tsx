@@ -4,6 +4,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useA11y } from '../accessibility/A11yContext';
 import type { Palette } from '../theme/tokens';
 import UndoSnackbar, { type UndoNotice } from '../components/accessible/UndoSnackbar';
+import { announceUndo, ShakeUndo } from '../input/useShakeUndo';
 import { WeightFields } from '../components/food/BodyFields';
 import { Choices, Field, toNumber } from '../components/food/Fields';
 import Gauge from '../components/food/Gauge';
@@ -196,6 +197,15 @@ export default function Food({ onFormOpenChange }: { onFormOpenChange: (open: bo
       </ScrollView>
 
       {/* Sits above the sync button. */}
+      <ShakeUndo
+        onShake={() => {
+          // Shake brings back the entry deleted a moment ago (the same as UNDO on the snackbar).
+          if (!undo || !removed) return false;
+          undoRemove();
+          announceUndo(`Restored ${removed.name}`);
+          return true;
+        }}
+      />
       <UndoSnackbar
         undo={undo}
         onUndo={undoRemove}
